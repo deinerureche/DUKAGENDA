@@ -550,15 +550,15 @@ window.confirmarCita = async () => {
     timestamp_cita: timestampCita
   }]);
 
-  if (error) {
-    console.error('Error insertando cita:', error);
-    alert('Esa hora acaba de ser reservada o hubo un error de conexión. Elige otra por favor.');
-    paso = 3;
-    reserva.hora = null;
-    await refrescarOcupadas();
-    render();
-    return;
-  }
+ if (error) {
+  console.error('Error insertando cita:', error);
+  alert(`ERROR:\nCódigo: ${error.code}\nMensaje: ${error.message}\nDetalle: ${error.details}\nPista: ${error.hint}`);
+  paso = 3;
+  reserva.hora = null;
+  await refrescarOcupadas();
+  render();
+  return;
+}
 
   ocupadasCache.push(claveCita(reserva.barbero.id, reserva.dia.fecha, reserva.hora.valor));
   guardarCacheLocal();
