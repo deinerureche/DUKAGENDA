@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DUKAGENDA | Barbería</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div class="app-container">
+    <!-- HEADER -->
+    <header class="header">
+      <div class="brand">
+        <span class="brand-duka">DUKA</span>
+        <span class="brand-barberia" id="nombreBarberia" contenteditable="true">Tu Barbería</span>
+      </div>
+      <div class="step-badge" id="stepBadge">PASO 1/4</div>
+    </header>
+
+    <!-- BARRA DE PROGRESO -->
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+
+    <!-- CONTENIDO -->
+    <main class="main-content" id="appContent"></main>
+  </div>
+
+  <script src="app.js?v=3"></script>
+</body>
+</html>
