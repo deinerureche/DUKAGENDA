@@ -719,12 +719,6 @@ h2.titulo-paso {
   border-color: #111;
 }
 
-.admin-grid-2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
 .admin-dias {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -840,7 +834,6 @@ h2.titulo-paso {
   margin-top: 10px;
 }
 
-/* ====== LOGIN ADMIN ====== */
 .login-box {
   background: #fff;
   width: 100%;
@@ -873,17 +866,6 @@ h2.titulo-paso {
   min-height: 16px;
 }
 
-.admin-row-barbero .barbero-nombre {
-  flex: 1.2;
-}
-
-.admin-row-barbero .barbero-foto {
-  flex: 1.5;
-  font-size: 11px;
-  color: #555;
-}
-
-/* ====== FOTO DE BARBERO DESDE GALERÍA ====== */
 .admin-row-barbero {
   align-items: center;
 }

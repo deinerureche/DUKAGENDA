@@ -1,3 +1,8 @@
+// ================= CONEXIÓN SUPABASE =================
+const SUPABASE_URL = 'https://ovifkbbguevkkcqvdktp.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_KnrCzE7SZCWFbPfYmjKPoQ_1vw07Wzp';
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
 // ================= DATOS POR DEFECTO =================
 const DEFAULT_CONFIG = {
   nombreBarberia: 'Tu Barbería',
@@ -19,6 +24,12 @@ const DEFAULT_CONFIG = {
   ]
 };
 
+const DEFAULT_BARBEROS = [
+  { id: 1, nombre: 'Nicolás', foto: 'https://i.pravatar.cc/150?img=11' },
+  { id: 2, nombre: 'Mateo', foto: 'https://i.pravatar.cc/150?img=12' },
+  { id: 3, nombre: 'Andrés', foto: 'https://i.pravatar.cc/150?img=13' }
+];
+
 const DEFAULT_SERVICIOS = [
   { id: 1, nombre: 'CORTE', desc: 'Lavado, corte y peinado', precio: '$45.000', tiempo: '1 h' },
   { id: 2, nombre: 'CORTE Y BARBA', desc: 'Con navaja y toalla caliente', precio: '$65.000', tiempo: '1 h 15 min' },
@@ -27,57 +38,18 @@ const DEFAULT_SERVICIOS = [
   { id: 5, nombre: 'FULL DUKA', desc: 'Corte, barba, mascarilla y bebida', precio: '$95.000', tiempo: '1 h 45 min' }
 ];
 
-const DEFAULT_BARBEROS = [
-  { id: 1, nombre: 'Nicolás', foto: 'https://i.pravatar.cc/150?img=11' },
-  { id: 2, nombre: 'Mateo', foto: 'https://i.pravatar.cc/150?img=12' },
-  { id: 3, nombre: 'Andrés', foto: 'https://i.pravatar.cc/150?img=13' }
-];
+let config = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+let SERVICIOS = JSON.parse(JSON.stringify(DEFAULT_SERVICIOS));
+let BARBEROS = JSON.parse(JSON.stringify(DEFAULT_BARBEROS));
+let ocupadasCache = [];
 
-// ================= PERSISTENCIA =================
-function cargarConfig() {
-  try {
-    const g = JSON.parse(localStorage.getItem('duka_config'));
-    if (g) return { ...DEFAULT_CONFIG, ...g };
-  } catch (e) {}
-  return JSON.parse(JSON.stringify(DEFAULT_CONFIG));
-}
-function guardarConfig() { localStorage.setItem('duka_config', JSON.stringify(config)); }
+// ================= DOM =================
+const content = document.getElementById('appContent');
+const stepBadge = document.getElementById('stepBadge');
+const progressFill = document.getElementById('progressFill');
+const nombreBarberiaEl = document.getElementById('nombreBarberia');
 
-function cargarServicios() {
-  try {
-    const g = JSON.parse(localStorage.getItem('duka_servicios'));
-    if (Array.isArray(g) && g.length > 0) return g;
-  } catch (e) {}
-  return JSON.parse(JSON.stringify(DEFAULT_SERVICIOS));
-}
-function guardarServicios() { localStorage.setItem('duka_servicios', JSON.stringify(SERVICIOS)); }
-
-function cargarBarberos() {
-  try {
-    const g = JSON.parse(localStorage.getItem('duka_barberos'));
-    if (Array.isArray(g) && g.length > 0) return g;
-  } catch (e) {}
-  return JSON.parse(JSON.stringify(DEFAULT_BARBEROS));
-}
-function guardarBarberos() { localStorage.setItem('duka_barberos', JSON.stringify(BARBEROS)); }
-
-function cargarOcupadas() {
-  try { return JSON.parse(localStorage.getItem('duka_ocupadas')) || []; }
-  catch (e) { return []; }
-}
-function guardarOcupadas(lista) { localStorage.setItem('duka_ocupadas', JSON.stringify(lista)); }
-
-function cargarCitas() {
-  try { return JSON.parse(localStorage.getItem('duka_citas')) || []; }
-  catch (e) { return []; }
-}
-function guardarCitas(lista) { localStorage.setItem('duka_citas', JSON.stringify(lista)); }
-
-let config = cargarConfig();
-let SERVICIOS = cargarServicios();
-let BARBEROS = cargarBarberos();
-
-// ================= FECHAS Y OCUPADAS =================
+// ================= FECHAS =================
 function obtenerFechaKey(fecha) {
   const y = fecha.getFullYear();
   const m = String(fecha.getMonth() + 1).padStart(2, '0');
@@ -90,7 +62,7 @@ function claveCita(barberoId, fecha, horaValor) {
 }
 
 function estaOcupada(barberoId, fecha, horaValor) {
-  return cargarOcupadas().includes(claveCita(barberoId, fecha, horaValor));
+  return ocupadasCache.includes(claveCita(barberoId, fecha, horaValor));
 }
 
 function parsearHoraFecha(fechaBase, horaValor) {
@@ -99,18 +71,11 @@ function parsearHoraFecha(fechaBase, horaValor) {
   let horas = parseInt(match[1], 10);
   const minutos = parseInt(match[2], 10);
   const esPM = /p/i.test(match[3]);
-
   if (esPM && horas < 12) horas += 12;
   if (!esPM && horas === 12) horas = 0;
-
   return new Date(
-    fechaBase.getFullYear(),
-    fechaBase.getMonth(),
-    fechaBase.getDate(),
-    horas,
-    minutos,
-    0,
-    0
+    fechaBase.getFullYear(), fechaBase.getMonth(), fechaBase.getDate(),
+    horas, minutos, 0, 0
   ).getTime();
 }
 
@@ -137,7 +102,64 @@ function obtenerProximosDias() {
   return dias;
 }
 
-// ================= ESTADO DE RESERVA =================
+// ================= SUPABASE: CARGAR DATOS =================
+async function cargarTodoDeSupabase() {
+  try {
+    const [resConfig, resBarberos, resServicios, resCitas] = await Promise.all([
+      db.from('config').select('*').eq('id', 1).single(),
+      db.from('barberos').select('*').order('id'),
+      db.from('servicios').select('*').order('id'),
+      db.from('citas').select('barbero_id, fecha, hora')
+    ]);
+
+    if (resConfig.data) {
+      const c = resConfig.data;
+      config = {
+        nombreBarberia: c.nombre_barberia || 'Tu Barbería',
+        telefono: c.telefono || '573000000000',
+        diasAbiertos: c.dias_abiertos || [1, 2, 3, 4, 5, 6],
+        horasManana: Array.isArray(c.horas_manana) && c.horas_manana.length ? c.horas_manana : DEFAULT_CONFIG.horasManana,
+        horasTarde: Array.isArray(c.horas_tarde) && c.horas_tarde.length ? c.horas_tarde : DEFAULT_CONFIG.horasTarde
+      };
+    }
+
+    if (resBarberos.data && resBarberos.data.length > 0) {
+      BARBEROS = resBarberos.data;
+    }
+
+    if (resServicios.data && resServicios.data.length > 0) {
+      SERVICIOS = resServicios.data.map(s => ({
+        id: s.id,
+        nombre: s.nombre,
+        desc: s.descripcion,
+        precio: s.precio,
+        tiempo: s.tiempo
+      }));
+    }
+
+    if (resCitas.data) {
+      ocupadasCache = resCitas.data.map(c => `${c.fecha}|${c.barbero_id}|${c.hora}`);
+    }
+
+    if (nombreBarberiaEl) nombreBarberiaEl.textContent = config.nombreBarberia;
+  } catch (err) {
+    console.error('Error cargando Supabase:', err);
+  }
+  render();
+}
+
+async function refrescarOcupadas() {
+  try {
+    const { data } = await db.from('citas').select('barbero_id, fecha, hora');
+    if (data) {
+      ocupadasCache = data.map(c => `${c.fecha}|${c.barbero_id}|${c.hora}`);
+    }
+  } catch (e) {
+    console.error('Error refrescando ocupadas:', e);
+  }
+}
+
+// ================= ESTADO RESERVA =================
 let paso = 1;
 let reserva = {
   barbero: null,
@@ -148,22 +170,18 @@ let reserva = {
   telefonoCliente: ''
 };
 
-const content = document.getElementById('appContent');
-const stepBadge = document.getElementById('stepBadge');
-const progressFill = document.getElementById('progressFill');
-const nombreBarberiaEl = document.getElementById('nombreBarberia');
-
 if (nombreBarberiaEl) {
-  nombreBarberiaEl.textContent = config.nombreBarberia;
-  nombreBarberiaEl.addEventListener('blur', () => {
-    config.nombreBarberia = nombreBarberiaEl.textContent.trim() || 'Tu Barbería';
-    guardarConfig();
+  nombreBarberiaEl.addEventListener('blur', async () => {
+    const nuevo = nombreBarberiaEl.textContent.trim() || 'Tu Barbería';
+    config.nombreBarberia = nuevo;
+    await db.from('config').update({ nombre_barberia: nuevo }).eq('id', 1);
   });
 }
 
 function asegurarBotonAdmin() {
   const headerRight = document.querySelector('.header-right') || (stepBadge ? stepBadge.parentElement : null);
   if (!headerRight) return;
+
   let btnAdmin = document.getElementById('btnAbrirAdmin');
   if (!btnAdmin) {
     btnAdmin = document.createElement('button');
@@ -175,7 +193,7 @@ function asegurarBotonAdmin() {
   btnAdmin.onclick = () => window.abrirAdmin();
 }
 
-// ================= RENDER PRINCIPAL =================
+// ================= RENDER =================
 function render() {
   if (!content) return;
 
@@ -213,7 +231,9 @@ function render() {
         </div>
         <button class="btn-cambiar" onclick="irAlPaso(1)">Cambiar</button>
       </div>
+
       <h2 class="titulo-paso">Elige tu servicio</h2>
+
       <div class="lista-servicios">
         ${SERVICIOS.map(s => {
           const activo = reserva.servicio?.id === s.id ? 'activo' : '';
@@ -234,10 +254,12 @@ function render() {
           `;
         }).join('')}
       </div>
+
       <button class="btn-principal" ${!reserva.servicio ? 'disabled' : ''} onclick="irAlPaso(3)">
         <span>Continuar ${reserva.servicio ? '· ' + reserva.servicio.precio : ''}</span>
         <span>→</span>
       </button>
+
       <button class="btn-volver" onclick="irAlPaso(1)">← Volver</button>
     `;
   }
@@ -245,7 +267,6 @@ function render() {
   if (paso === 3) {
     const dias = obtenerProximosDias();
     const mesActual = dias[0].fecha.toLocaleDateString('es-CO', { month: 'long' });
-    const hayDiasAbiertos = config.diasAbiertos.length > 0;
 
     content.innerHTML = `
       <div class="barbero-seleccionado">
@@ -259,11 +280,14 @@ function render() {
         </div>
         <button class="btn-cambiar" onclick="irAlPaso(2)">Cambiar</button>
       </div>
+
       <h2 class="titulo-paso">¿Cuándo vienes?</h2>
+
       <div class="calendario-header">
         <span class="mes-actual">${mesActual}</span>
-        <span class="aviso-horario">${hayDiasAbiertos ? 'Abrimos según agenda' : 'Sin días abiertos'}</span>
+        <span class="aviso-horario">Abrimos según agenda</span>
       </div>
+
       <div class="dias-grid">
         ${dias.map((d, i) => {
           const activo = reserva.dia?.fecha.getTime() === d.fecha.getTime() ? 'activo' : '';
@@ -276,6 +300,7 @@ function render() {
           `;
         }).join('')}
       </div>
+
       ${reserva.dia ? `
         <div class="grupo-horas">
           <div class="grupo-titulo">MAÑANA</div>
@@ -293,6 +318,7 @@ function render() {
             }).join('')}
           </div>
         </div>
+
         <div class="grupo-horas">
           <div class="grupo-titulo">TARDE</div>
           <div class="horas-grid">
@@ -310,13 +336,16 @@ function render() {
           </div>
         </div>
       ` : `<p style="color:#666; font-size:13px;">Selecciona un día para ver los horarios disponibles.</p>`}
+
       <div class="resumen-fecha">
         ${reserva.dia && reserva.hora ? `${reserva.dia.textoLargo} · ${reserva.hora.valor}` : ''}
       </div>
+
       <button class="btn-principal" ${(!reserva.dia || !reserva.hora) ? 'disabled' : ''} onclick="irAlPaso(4)">
         <span>Continuar</span>
         <span>→</span>
       </button>
+
       <button class="btn-volver" onclick="irAlPaso(2)">← Volver</button>
     `;
   }
@@ -324,6 +353,7 @@ function render() {
   if (paso === 4) {
     content.innerHTML = `
       <h2 class="titulo-paso">Revisa tu cita</h2>
+
       <div class="ticket-card">
         <div class="ticket-hero">
           <div>
@@ -333,11 +363,20 @@ function render() {
           </div>
           <img src="${reserva.barbero.foto}">
         </div>
+
         <div class="ticket-body">
-          <div class="fila-resumen"><span>Día</span><strong>${reserva.dia.textoLargo}</strong></div>
-          <div class="fila-resumen"><span>Servicio</span><strong>${reserva.servicio.nombre} · ${reserva.servicio.tiempo}</strong></div>
-          <div class="fila-resumen"><span>Precio</span><strong>${reserva.servicio.precio}</strong></div>
-          <div class="fila-resumen"><span>A nombre de</span><strong>${reserva.cliente || '---'}</strong></div>
+          <div class="fila-resumen">
+            <span>Día</span>
+            <strong>${reserva.dia.textoLargo}</strong>
+          </div>
+          <div class="fila-resumen">
+            <span>Servicio</span>
+            <strong>${reserva.servicio.nombre} · ${reserva.servicio.tiempo}</strong>
+          </div>
+          <div class="fila-resumen">
+            <span>Precio</span>
+            <strong>${reserva.servicio.precio}</strong>
+          </div>
         </div>
       </div>
 
@@ -353,6 +392,7 @@ function render() {
         <span>Confirmar cita y enviar WhatsApp</span>
         <span>→</span>
       </button>
+
       <button class="btn-volver" onclick="irAlPaso(3)">← Volver</button>
     `;
   }
@@ -362,7 +402,8 @@ function render() {
       <div class="pantalla-listo">
         <div class="icono-check">✓</div>
         <h2>¡Listo, ${reserva.cliente}!</h2>
-        <p>Tu cita quedó agendada y enviada a WhatsApp.</p>
+        <p>Tu cita quedó agendada.</p>
+
         <div class="listo-card">
           <img src="${reserva.barbero.foto}">
           <div>
@@ -371,10 +412,12 @@ function render() {
             <span>${reserva.servicio.nombre} con ${reserva.barbero.nombre} · ${reserva.servicio.precio}</span>
           </div>
         </div>
+
         <button class="btn-principal" onclick="confirmarWhatsApp()">
           <span>Reenviar confirmación a WhatsApp</span>
           <span>→</span>
         </button>
+
         <button class="btn-secundario" onclick="reiniciarApp()">
           Agendar otra cita
         </button>
@@ -384,22 +427,31 @@ function render() {
 }
 
 // ================= ACCIONES =================
-window.irAlPaso = (n) => { paso = n; render(); };
+window.irAlPaso = async (n) => {
+  if (n === 3) await refrescarOcupadas();
+  paso = n;
+  render();
+};
+
 window.seleccionarBarbero = (id) => {
   reserva.barbero = BARBEROS.find(b => b.id === id);
   irAlPaso(2);
 };
+
 window.seleccionarServicio = (id) => {
   reserva.servicio = SERVICIOS.find(s => s.id === id);
   render();
 };
-window.seleccionarDia = (indice) => {
+
+window.seleccionarDia = async (indice) => {
   const dia = obtenerProximosDias()[indice];
   if (!dia || dia.deshabilitado) return;
   reserva.dia = dia;
   reserva.hora = null;
+  await refrescarOcupadas();
   render();
 };
+
 window.seleccionarHora = (turno, idx) => {
   const lista = turno === 'manana' ? config.horasManana : config.horasTarde;
   const h = lista[idx];
@@ -409,19 +461,19 @@ window.seleccionarHora = (turno, idx) => {
   render();
 };
 
-window.confirmarCita = () => {
-  const inputNombre = document.getElementById('inputCliente');
-  const inputTel = document.getElementById('inputTelefonoCliente');
-  const nombre = inputNombre ? inputNombre.value.trim() : '';
-  const telCliente = inputTel ? inputTel.value.replace(/\D/g, '') : '';
+window.confirmarCita = async () => {
+  const nombre = document.getElementById('inputCliente')?.value.trim();
+  const telCliente = document.getElementById('inputTelefonoCliente')?.value.replace(/\D/g, '') || '';
 
   if (!nombre) {
     alert('Por favor escribe tu nombre antes de confirmar.');
     return;
   }
 
+  await refrescarOcupadas();
+
   if (reserva.dia && reserva.hora && estaOcupada(reserva.barbero.id, reserva.dia.fecha, reserva.hora.valor)) {
-    alert('Esa hora ya fue ocupada. Elige otra por favor.');
+    alert('Esa hora ya fue ocupada por otro cliente. Elige otra.');
     paso = 3;
     reserva.hora = null;
     render();
@@ -430,39 +482,36 @@ window.confirmarCita = () => {
 
   reserva.cliente = nombre;
   reserva.telefonoCliente = telCliente;
-
   const timestampCita = parsearHoraFecha(reserva.dia.fecha, reserva.hora.valor);
 
-  // Guardar horario ocupado
-  if (reserva.barbero && reserva.dia && reserva.hora) {
-    const ocupadas = cargarOcupadas();
-    const clave = claveCita(reserva.barbero.id, reserva.dia.fecha, reserva.hora.valor);
-    if (!ocupadas.includes(clave)) {
-      ocupadas.push(clave);
-      guardarOcupadas(ocupadas);
-    }
+  const { error } = await db.from('citas').insert([{
+    barbero_id: reserva.barbero.id,
+    fecha: obtenerFechaKey(reserva.dia.fecha),
+    hora: reserva.hora.valor,
+    cliente: reserva.cliente,
+    telefono_cliente: reserva.telefonoCliente,
+    servicio_id: reserva.servicio.id,
+    servicio_nombre: reserva.servicio.nombre,
+    servicio_precio: reserva.servicio.precio,
+    barbero_nombre: reserva.barbero.nombre,
+    dia_texto: reserva.dia.textoLargo,
+    hora_valor: reserva.hora.valor,
+    timestamp_cita: timestampCita
+  }]);
+
+  if (error) {
+    console.error('Error insertando cita:', error);
+    alert('Esa hora acaba de ser reservada o hubo un error de conexión. Elige otra por favor.');
+    paso = 3;
+    reserva.hora = null;
+    await refrescarOcupadas();
+    render();
+    return;
   }
 
-  // Guardar cita para el recordatorio de 5 minutos
-  const citas = cargarCitas();
-  citas.push({
-    id: Date.now(),
-    cliente: reserva.cliente,
-    telefonoCliente: reserva.telefonoCliente,
-    barbero: reserva.barbero.nombre,
-    servicio: reserva.servicio.nombre,
-    precio: reserva.servicio.precio,
-    diaTexto: reserva.dia.textoLargo,
-    horaValor: reserva.hora.valor,
-    timestampCita,
-    recordatorioEnviado: false
-  });
-  guardarCitas(citas);
-
+  ocupadasCache.push(claveCita(reserva.barbero.id, reserva.dia.fecha, reserva.hora.valor));
   paso = 5;
   render();
-
-  // Enviar automáticamente a WhatsApp al confirmar
   window.confirmarWhatsApp();
 };
 
@@ -486,70 +535,6 @@ window.reiniciarApp = () => {
   render();
 };
 
-// ================= RECORDATORIO 5 MINUTOS ANTES =================
-function mostrarAvisoRecordatorio(cita, urlWhatsApp) {
-  const existente = document.getElementById('recordatorioOverlay');
-  if (existente) existente.remove();
-
-  const overlay = document.createElement('div');
-  overlay.id = 'recordatorioOverlay';
-  overlay.className = 'admin-overlay';
-  overlay.innerHTML = `
-    <div class="login-box" style="max-width:360px;">
-      <h2>⏰ Recordatorio de Cita</h2>
-      <p style="margin-bottom:12px;">
-        Faltan <strong>5 minutos</strong> para la cita de <strong>${cita.cliente}</strong><br>
-        ${cita.servicio} con ${cita.barbero} a las ${cita.horaValor}.
-      </p>
-      <button class="btn-principal" onclick="window.open('${urlWhatsApp}', '_blank'); document.getElementById('recordatorioOverlay').remove();" style="margin-bottom:8px;">
-        <span>Abrir WhatsApp</span>
-        <span>→</span>
-      </button>
-      <button class="btn-volver" onclick="document.getElementById('recordatorioOverlay').remove()">Cerrar</button>
-    </div>
-  `;
-  document.body.appendChild(overlay);
-}
-
-function verificarRecordatorios() {
-  const citas = cargarCitas();
-  const ahora = Date.now();
-  let cambios = false;
-
-  citas.forEach(cita => {
-    if (cita.recordatorioEnviado) return;
-    const msRestantes = cita.timestampCita - ahora;
-
-    // Si falta 5 minutos o menos (y no ha pasado más de 15 min de la cita)
-    if (msRestantes <= 5 * 60 * 1000 && msRestantes >= -15 * 60 * 1000) {
-      cita.recordatorioEnviado = true;
-      cambios = true;
-
-      const nombreBarberia = config.nombreBarberia || 'Mi Barbería';
-      const destino = cita.telefonoCliente || (config.telefono || '573000000000').replace(/\D/g, '');
-
-      const mensaje = `⏰ *RECORDATORIO DUKAGENDA*%0A%0A` +
-        `Hola ${cita.cliente}, te recordamos que en 5 minutos tienes tu cita en ${nombreBarberia}:%0A%0A` +
-        `✂️ Barbero: ${cita.barbero}%0A` +
-        `💈 Servicio: ${cita.servicio} (${cita.precio})%0A` +
-        `📅 Día: ${cita.diaTexto}%0A` +
-        `⏰ Hora: ${cita.horaValor}%0A%0A` +
-        `¡Te esperamos!`;
-
-      const url = `https://wa.me/${destino}?text=${mensaje}`;
-
-      // Intentar abrir automáticamente + mostrar ventana por si el navegador bloquea popups
-      try {
-        window.open(url, '_blank');
-      } catch (e) {}
-
-      mostrarAvisoRecordatorio(cita, url);
-    }
-  });
-
-  if (cambios) guardarCitas(citas);
-}
-
 // ================= PANEL DEL DUEÑO =================
 let adminOverlay = null;
 
@@ -568,7 +553,7 @@ function filaHoraHtml(turno, h) {
 
 function filaServicioHtml(s) {
   return `
-    <div class="admin-row admin-row-servicio">
+    <div class="admin-row admin-row-servicio" data-id="${s.id || ''}">
       <div style="display:flex; flex-direction:column; gap:4px; flex:1;">
         <input type="text" class="srv-nombre" value="${s.nombre}" placeholder="Nombre del corte">
         <input type="text" class="srv-desc" value="${s.desc}" placeholder="Descripción">
@@ -583,7 +568,7 @@ function filaServicioHtml(s) {
 function filaBarberoHtml(b) {
   const fotoActual = b.foto || 'https://via.placeholder.com/60x60?text=Foto';
   return `
-    <div class="admin-row admin-row-barbero" data-foto="${b.foto || ''}">
+    <div class="admin-row admin-row-barbero" data-id="${b.id || ''}" data-foto="${b.foto || ''}">
       <img class="barbero-preview" src="${fotoActual}" alt="Vista previa">
       <input type="text" class="barbero-nombre" value="${b.nombre}" placeholder="Nombre del barbero">
       <label class="btn-foto-label">
@@ -598,6 +583,7 @@ function filaBarberoHtml(b) {
 window.cambiarFotoBarbero = (input) => {
   const file = input.files && input.files[0];
   if (!file) return;
+
   const row = input.closest('.admin-row-barbero');
   const preview = row.querySelector('.barbero-preview');
 
@@ -609,14 +595,17 @@ window.cambiarFotoBarbero = (input) => {
       const MAX_SIZE = 400;
       let w = img.width;
       let h = img.height;
+
       if (w > h) {
         if (w > MAX_SIZE) { h = Math.round((h * MAX_SIZE) / w); w = MAX_SIZE; }
       } else {
         if (h > MAX_SIZE) { w = Math.round((w * MAX_SIZE) / h); h = MAX_SIZE; }
       }
+
       canvas.width = w;
       canvas.height = h;
       canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+
       const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
       row.dataset.foto = dataUrl;
       if (preview) preview.src = dataUrl;
@@ -647,10 +636,7 @@ function construirPanelAdmin() {
     <div class="admin-modal">
       <div class="admin-header">
         <h2>Panel del Dueño</h2>
-        <div style="display:flex; gap:6px; align-items:center;">
-          <button type="button" class="btn-admin" onclick="cerrarAdmin()">Cerrar</button>
-          <button type="button" class="btn-cerrar" onclick="cerrarAdmin()">✕</button>
-        </div>
+        <button type="button" class="btn-cerrar" onclick="cerrarAdmin()">✕</button>
       </div>
 
       <div class="admin-section">
@@ -660,7 +646,7 @@ function construirPanelAdmin() {
           <input id="adminNombre" class="admin-input" type="text" value="${config.nombreBarberia}">
         </div>
         <div class="admin-field">
-          <label>WhatsApp para recibir citas y recordatorios (ej: 57300...)</label>
+          <label>WhatsApp para recibir citas (ej: 57300...)</label>
           <input id="adminTelefono" class="admin-input" type="text" value="${config.telefono}">
         </div>
       </div>
@@ -702,9 +688,6 @@ function construirPanelAdmin() {
         <button class="btn-secundario" onclick="liberarHorariosOcupados()">
           Liberar horarios ocupados
         </button>
-        <button class="btn-secundario" onclick="restaurarAdmin()">
-          Restaurar valores por defecto
-        </button>
       </div>
     </div>
   `;
@@ -744,29 +727,22 @@ window.agregarBarberoAdmin = () => {
 };
 
 window.cerrarAdmin = () => {
-  if (adminOverlay) { adminOverlay.remove(); adminOverlay = null; }
+  if (adminOverlay) {
+    adminOverlay.remove();
+    adminOverlay = null;
+  }
 };
 
-window.liberarHorariosOcupados = () => {
+window.liberarHorariosOcupados = async () => {
   if (!confirm('¿Desbloquear todas las horas ocupadas?')) return;
-  guardarOcupadas([]);
+  await db.from('citas').delete().neq('id', 0);
+  ocupadasCache = [];
   alert('Horarios liberados.');
-};
-
-window.restaurarAdmin = () => {
-  if (!confirm('¿Restaurar servicios, barberos y horarios por defecto?')) return;
-  localStorage.removeItem('duka_config');
-  localStorage.removeItem('duka_servicios');
-  localStorage.removeItem('duka_barberos');
-  config = cargarConfig();
-  SERVICIOS = cargarServicios();
-  BARBEROS = cargarBarberos();
-  nombreBarberiaEl.textContent = config.nombreBarberia;
   cerrarAdmin();
   render();
 };
 
-window.guardarCambiosAdmin = () => {
+window.guardarCambiosAdmin = async () => {
   const nuevoNombre = document.getElementById('adminNombre').value.trim() || 'Tu Barbería';
   const nuevoTel = document.getElementById('adminTelefono').value.trim() || '573000000000';
 
@@ -781,7 +757,11 @@ window.guardarCambiosAdmin = () => {
       const valor = row.querySelector('.input-hora-valor').value.trim();
       const label = row.querySelector('.input-hora-label').value.trim();
       if (!valor) return;
-      lista.push({ valor, label: label || valor, activo: row.dataset.activo === '1' });
+      lista.push({
+        valor,
+        label: label || valor,
+        activo: row.dataset.activo === '1'
+      });
     });
     return lista;
   };
@@ -789,60 +769,99 @@ window.guardarCambiosAdmin = () => {
   const horasManana = leerHoras('#adminListaManana');
   const horasTarde = leerHoras('#adminListaTarde');
 
-  const servicios = [];
-  let nuevoId = 1;
-  document.querySelectorAll('.admin-row-servicio').forEach(row => {
-    const nombre = row.querySelector('.srv-nombre').value.trim();
-    const desc = row.querySelector('.srv-desc').value.trim();
-    const precio = row.querySelector('.srv-precio').value.trim();
-    const tiempo = row.querySelector('.srv-tiempo').value.trim();
-    if (!nombre) return;
-    servicios.push({
-      id: nuevoId++,
-      nombre,
-      desc: desc || 'Servicio de barbería',
-      precio: precio || '$0',
-      tiempo: tiempo || '30 min'
-    });
+  await db.from('config').upsert({
+    id: 1,
+    nombre_barberia: nuevoNombre,
+    telefono: nuevoTel,
+    dias_abiertos: diasAbiertos,
+    horas_manana: horasManana,
+    horas_tarde: horasTarde
   });
 
-  if (servicios.length === 0) {
+  // --- Servicios ---
+  const serviciosNuevos = [];
+  document.querySelectorAll('.admin-row-servicio').forEach(row => {
+    const id = row.dataset.id ? Number(row.dataset.id) : null;
+    const nombre = row.querySelector('.srv-nombre').value.trim();
+    const descripcion = row.querySelector('.srv-desc').value.trim() || 'Servicio de barbería';
+    const precio = row.querySelector('.srv-precio').value.trim() || '$0';
+    const tiempo = row.querySelector('.srv-tiempo').value.trim() || '30 min';
+    if (!nombre) return;
+    serviciosNuevos.push({ id, nombre, descripcion, precio, tiempo });
+  });
+
+  if (serviciosNuevos.length === 0) {
     alert('Debes tener al menos un servicio disponible.');
     return;
   }
 
-  const barberos = [];
-  let nuevoBarberoId = 1;
+  const idsActualesServ = serviciosNuevos.filter(s => s.id).map(s => s.id);
+  if (idsActualesServ.length > 0) {
+    await db.from('servicios').delete().not('id', 'in', `(${idsActualesServ.join(',')})`);
+  } else {
+    await db.from('servicios').delete().neq('id', 0);
+  }
+
+  for (const s of serviciosNuevos) {
+    if (s.id) {
+      await db.from('servicios').update({
+        nombre: s.nombre,
+        descripcion: s.descripcion,
+        precio: s.precio,
+        tiempo: s.tiempo
+      }).eq('id', s.id);
+    } else {
+      await db.from('servicios').insert([{
+        nombre: s.nombre,
+        descripcion: s.descripcion,
+        precio: s.precio,
+        tiempo: s.tiempo
+      }]);
+    }
+  }
+
+  // --- Barberos ---
+  const barberosNuevos = [];
   document.querySelectorAll('.admin-row-barbero').forEach(row => {
+    const id = row.dataset.id ? Number(row.dataset.id) : null;
     const nombre = row.querySelector('.barbero-nombre').value.trim();
-    const foto = row.dataset.foto || '';
+    const foto = row.dataset.foto || `https://i.pravatar.cc/150?u=${encodeURIComponent(nombre)}`;
     if (!nombre) return;
-    barberos.push({
-      id: nuevoBarberoId++,
-      nombre,
-      foto: foto || `https://i.pravatar.cc/150?u=${encodeURIComponent(nombre)}`
-    });
+    barberosNuevos.push({ id, nombre, foto });
   });
 
-  if (barberos.length === 0) {
+  if (barberosNuevos.length === 0) {
     alert('Debes tener al menos un barbero disponible.');
     return;
   }
 
-  config = { nombreBarberia: nuevoNombre, telefono: nuevoTel, diasAbiertos, horasManana, horasTarde };
-  SERVICIOS = servicios;
-  BARBEROS = barberos;
+  const idsActualesBarb = barberosNuevos.filter(b => b.id).map(b => b.id);
+  if (idsActualesBarb.length > 0) {
+    await db.from('barberos').delete().not('id', 'in', `(${idsActualesBarb.join(',')})`);
+  } else {
+    await db.from('barberos').delete().neq('id', 0);
+  }
 
-  guardarConfig();
-  guardarServicios();
-  guardarBarberos();
+  for (const b of barberosNuevos) {
+    if (b.id) {
+      await db.from('barberos').update({
+        nombre: b.nombre,
+        foto: b.foto
+      }).eq('id', b.id);
+    } else {
+      await db.from('barberos').insert([{
+        nombre: b.nombre,
+        foto: b.foto
+      }]);
+    }
+  }
 
-  nombreBarberiaEl.textContent = config.nombreBarberia;
+  await cargarTodoDeSupabase();
   cerrarAdmin();
-  render();
+  alert('Cambios guardados en la nube.');
 };
 
-// ================= LOGIN DUEÑO (SIEMPRE admin / admin) =================
+// ================= LOGIN DUEÑO (admin / admin) =================
 window.solicitarAccesoAdmin = () => {
   const existente = document.getElementById('loginOverlay');
   if (existente) existente.remove();
@@ -855,19 +874,24 @@ window.solicitarAccesoAdmin = () => {
     <div class="login-box">
       <h2>Acceso Dueño</h2>
       <p>Ingresa tus credenciales para administrar DUKAGENDA</p>
+
       <div class="admin-field" style="text-align:left;">
         <label>Usuario</label>
         <input id="loginUser" class="admin-input" type="text" autocomplete="off">
       </div>
+
       <div class="admin-field" style="text-align:left;">
         <label>Contraseña</label>
         <input id="loginPass" class="admin-input" type="password">
       </div>
+
       <div id="loginError" class="login-error"></div>
+
       <button type="button" class="btn-principal" onclick="validarLoginAdmin()" style="margin-top:6px;">
         <span>Entrar al panel</span>
         <span>→</span>
       </button>
+
       <button type="button" class="btn-volver" onclick="cerrarLoginAdmin()">Cancelar</button>
     </div>
   `;
@@ -876,8 +900,8 @@ window.solicitarAccesoAdmin = () => {
 
   setTimeout(() => {
     const userInput = document.getElementById('loginUser');
-    const passInput = document.getElementById('loginPass');
     if (userInput) userInput.focus();
+    const passInput = document.getElementById('loginPass');
     if (passInput) {
       passInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') window.validarLoginAdmin();
@@ -896,8 +920,6 @@ window.validarLoginAdmin = () => {
     construirPanelAdmin();
   } else {
     if (errorEl) errorEl.textContent = 'Usuario o contraseña incorrectos.';
-    const passInput = document.getElementById('loginPass');
-    if (passInput) { passInput.value = ''; passInput.focus(); }
   }
 };
 
@@ -912,5 +934,5 @@ window.abrirAdmin = () => {
 
 // ================= INICIO =================
 asegurarBotonAdmin();
-render();
-setInterval(verificarRecordatorios, 10000);
+render(); // Pinta de inmediato con los datos base
+cargarTodoDeSupabase(); // Luego actualiza con lo que haya en Supabase
