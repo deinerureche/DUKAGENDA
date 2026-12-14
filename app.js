@@ -4,6 +4,8 @@ const SUPABASE_KEY = 'sb_publishable_KnrCzE7SZCWFbPfYmjKPoQ_1vw07Wzp';
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 // ================= DATOS POR DEFECTO =================
+const PLACEHOLDER_FOTO = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Crect width='120' height='120' fill='%23dddddd'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' font-size='14' fill='%23666666'%3ESin foto%3C/text%3E%3C/svg%3E";
+
 const DEFAULT_CONFIG = {
   nombreBarberia: 'Tu Barbería',
   telefono: '573000000000',
@@ -42,6 +44,38 @@ let config = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
 let SERVICIOS = JSON.parse(JSON.stringify(DEFAULT_SERVICIOS));
 let BARBEROS = JSON.parse(JSON.stringify(DEFAULT_BARBEROS));
 let ocupadasCache = [];
+
+// ================= CACHÉ LOCAL PARA CARGA RÁPIDA =================
+function cargarCacheLocal() {
+  try {
+    const c = localStorage.getItem('duka_cache_config');
+    const s = localStorage.getItem('duka_cache_servicios');
+    const b = localStorage.getItem('duka_cache_barberos');
+    const o = localStorage.getItem('duka_cache_ocupadas');
+    if (c) config = { ...DEFAULT_CONFIG, ...JSON.parse(c) };
+    if (s) {
+      const parsed = JSON.parse(s);
+      if (Array.isArray(parsed) && parsed.length) SERVICIOS = parsed;
+    }
+    if (b) {
+      const parsed = JSON.parse(b);
+      if (Array.isArray(parsed) && parsed.length) BARBEROS = parsed;
+    }
+    if (o) {
+      const parsed = JSON.parse(o);
+      if (Array.isArray(parsed)) ocupadasCache = parsed;
+    }
+  } catch (e) {}
+}
+
+function guardarCacheLocal() {
+  try {
+    localStorage.setItem('duka_cache_config', JSON.stringify(config));
+    localStorage.setItem('duka_cache_servicios', JSON.stringify(SERVICIOS));
+    localStorage.setItem('duka_cache_barberos', JSON.stringify(BARBEROS));
+    localStorage.setItem('duka_cache_ocupadas', JSON.stringify(ocupadasCache));
+  } catch (e) {}
+}
 
 // ================= DOM =================
 const content = document.getElementById('appContent');
@@ -105,12 +139,15 @@ function obtenerProximosDias() {
 // ================= SUPABASE: CARGAR DATOS =================
 async function cargarTodoDeSupabase() {
   try {
+    const hoyKey = obtenerFechaKey(new Date());
     const [resConfig, resBarberos, resServicios, resCitas] = await Promise.all([
-      db.from('config').select('*').eq('id', 1).single(),
+      db.from('config').select('*').eq('id', 1).maybeSingle(),
       db.from('barberos').select('*').order('id'),
       db.from('servicios').select('*').order('id'),
-      db.from('citas').select('barbero_id, fecha, hora')
+      db.from('citas').select('barbero_id, fecha, hora').gte('fecha', hoyKey)
     ]);
+
+    let cambio = false;
 
     if (resConfig.data) {
       const c = resConfig.data;
@@ -121,10 +158,12 @@ async function cargarTodoDeSupabase() {
         horasManana: Array.isArray(c.horas_manana) && c.horas_manana.length ? c.horas_manana : DEFAULT_CONFIG.horasManana,
         horasTarde: Array.isArray(c.horas_tarde) && c.horas_tarde.length ? c.horas_tarde : DEFAULT_CONFIG.horasTarde
       };
+      cambio = true;
     }
 
     if (resBarberos.data && resBarberos.data.length > 0) {
       BARBEROS = resBarberos.data;
+      cambio = true;
     }
 
     if (resServicios.data && resServicios.data.length > 0) {
@@ -135,24 +174,30 @@ async function cargarTodoDeSupabase() {
         precio: s.precio,
         tiempo: s.tiempo
       }));
+      cambio = true;
     }
 
     if (resCitas.data) {
       ocupadasCache = resCitas.data.map(c => `${c.fecha}|${c.barbero_id}|${c.hora}`);
+      cambio = true;
     }
 
     if (nombreBarberiaEl) nombreBarberiaEl.textContent = config.nombreBarberia;
+    guardarCacheLocal();
+
+    if (cambio) render();
   } catch (err) {
     console.error('Error cargando Supabase:', err);
   }
-  render();
 }
 
 async function refrescarOcupadas() {
   try {
-    const { data } = await db.from('citas').select('barbero_id, fecha, hora');
+    const hoyKey = obtenerFechaKey(new Date());
+    const { data } = await db.from('citas').select('barbero_id, fecha, hora').gte('fecha', hoyKey);
     if (data) {
       ocupadasCache = data.map(c => `${c.fecha}|${c.barbero_id}|${c.hora}`);
+      guardarCacheLocal();
     }
   } catch (e) {
     console.error('Error refrescando ocupadas:', e);
@@ -174,6 +219,7 @@ if (nombreBarberiaEl) {
   nombreBarberiaEl.addEventListener('blur', async () => {
     const nuevo = nombreBarberiaEl.textContent.trim() || 'Tu Barbería';
     config.nombreBarberia = nuevo;
+    guardarCacheLocal();
     await db.from('config').update({ nombre_barberia: nuevo }).eq('id', 1);
   });
 }
@@ -211,7 +257,7 @@ function render() {
       <div class="grid-barberos">
         ${BARBEROS.map(b => `
           <div class="tarjeta-barbero" onclick="seleccionarBarbero(${b.id})">
-            <img src="${b.foto}" alt="${b.nombre}">
+            <img src="${b.foto}" alt="${b.nombre}" loading="lazy" decoding="async">
             <h3>${b.nombre}</h3>
           </div>
         `).join('')}
@@ -223,7 +269,7 @@ function render() {
     content.innerHTML = `
       <div class="barbero-seleccionado">
         <div class="barbero-info">
-          <img src="${reserva.barbero.foto}">
+          <img src="${reserva.barbero.foto}" loading="lazy" decoding="async">
           <div>
             <small>Tu barbero</small>
             <strong>${reserva.barbero.nombre}</strong>
@@ -271,7 +317,7 @@ function render() {
     content.innerHTML = `
       <div class="barbero-seleccionado">
         <div class="barbero-info">
-          <img src="${reserva.barbero.foto}">
+          <img src="${reserva.barbero.foto}" loading="lazy" decoding="async">
           <div>
             <small>Tu barbero</small>
             <strong>${reserva.barbero.nombre}</strong>
@@ -361,7 +407,7 @@ function render() {
             <h3>${reserva.barbero.nombre}</h3>
             <div class="ticket-hora">${reserva.hora.label}</div>
           </div>
-          <img src="${reserva.barbero.foto}">
+          <img src="${reserva.barbero.foto}" loading="lazy" decoding="async">
         </div>
 
         <div class="ticket-body">
@@ -405,7 +451,7 @@ function render() {
         <p>Tu cita quedó agendada.</p>
 
         <div class="listo-card">
-          <img src="${reserva.barbero.foto}">
+          <img src="${reserva.barbero.foto}" loading="lazy" decoding="async">
           <div>
             <strong>${reserva.hora.valor}</strong>
             <span>${reserva.dia.textoLargo}</span><br>
@@ -427,10 +473,14 @@ function render() {
 }
 
 // ================= ACCIONES =================
-window.irAlPaso = async (n) => {
-  if (n === 3) await refrescarOcupadas();
+window.irAlPaso = (n) => {
   paso = n;
   render();
+  if (n === 3) {
+    refrescarOcupadas().then(() => {
+      if (paso === 3) render();
+    });
+  }
 };
 
 window.seleccionarBarbero = (id) => {
@@ -443,13 +493,15 @@ window.seleccionarServicio = (id) => {
   render();
 };
 
-window.seleccionarDia = async (indice) => {
+window.seleccionarDia = (indice) => {
   const dia = obtenerProximosDias()[indice];
   if (!dia || dia.deshabilitado) return;
   reserva.dia = dia;
   reserva.hora = null;
-  await refrescarOcupadas();
   render();
+  refrescarOcupadas().then(() => {
+    if (paso === 3) render();
+  });
 };
 
 window.seleccionarHora = (turno, idx) => {
@@ -470,13 +522,12 @@ window.confirmarCita = async () => {
     return;
   }
 
-  await refrescarOcupadas();
-
   if (reserva.dia && reserva.hora && estaOcupada(reserva.barbero.id, reserva.dia.fecha, reserva.hora.valor)) {
     alert('Esa hora ya fue ocupada por otro cliente. Elige otra.');
     paso = 3;
     reserva.hora = null;
     render();
+    refrescarOcupadas().then(() => { if (paso === 3) render(); });
     return;
   }
 
@@ -510,6 +561,7 @@ window.confirmarCita = async () => {
   }
 
   ocupadasCache.push(claveCita(reserva.barbero.id, reserva.dia.fecha, reserva.hora.valor));
+  guardarCacheLocal();
   paso = 5;
   render();
   window.confirmarWhatsApp();
@@ -566,10 +618,10 @@ function filaServicioHtml(s) {
 }
 
 function filaBarberoHtml(b) {
-  const fotoActual = b.foto || 'https://via.placeholder.com/60x60?text=Foto';
+  const fotoActual = b.foto || PLACEHOLDER_FOTO;
   return `
     <div class="admin-row admin-row-barbero" data-id="${b.id || ''}" data-foto="${b.foto || ''}">
-      <img class="barbero-preview" src="${fotoActual}" alt="Vista previa">
+      <img class="barbero-preview" src="${fotoActual}" alt="Vista previa" loading="lazy" decoding="async">
       <input type="text" class="barbero-nombre" value="${b.nombre}" placeholder="Nombre del barbero">
       <label class="btn-foto-label">
         Galería
@@ -592,7 +644,7 @@ window.cambiarFotoBarbero = (input) => {
     const img = new Image();
     img.onload = () => {
       const canvas = document.createElement('canvas');
-      const MAX_SIZE = 400;
+      const MAX_SIZE = 220;
       let w = img.width;
       let h = img.height;
 
@@ -606,7 +658,7 @@ window.cambiarFotoBarbero = (input) => {
       canvas.height = h;
       canvas.getContext('2d').drawImage(img, 0, 0, w, h);
 
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
       row.dataset.foto = dataUrl;
       if (preview) preview.src = dataUrl;
     };
@@ -737,12 +789,16 @@ window.liberarHorariosOcupados = async () => {
   if (!confirm('¿Desbloquear todas las horas ocupadas?')) return;
   await db.from('citas').delete().neq('id', 0);
   ocupadasCache = [];
+  guardarCacheLocal();
   alert('Horarios liberados.');
   cerrarAdmin();
   render();
 };
 
 window.guardarCambiosAdmin = async () => {
+  const btnGuardar = adminOverlay?.querySelector('.admin-footer .btn-principal span');
+  if (btnGuardar) btnGuardar.textContent = 'Guardando...';
+
   const nuevoNombre = document.getElementById('adminNombre').value.trim() || 'Tu Barbería';
   const nuevoTel = document.getElementById('adminTelefono').value.trim() || '573000000000';
 
@@ -757,11 +813,7 @@ window.guardarCambiosAdmin = async () => {
       const valor = row.querySelector('.input-hora-valor').value.trim();
       const label = row.querySelector('.input-hora-label').value.trim();
       if (!valor) return;
-      lista.push({
-        valor,
-        label: label || valor,
-        activo: row.dataset.activo === '1'
-      });
+      lista.push({ valor, label: label || valor, activo: row.dataset.activo === '1' });
     });
     return lista;
   };
@@ -769,16 +821,7 @@ window.guardarCambiosAdmin = async () => {
   const horasManana = leerHoras('#adminListaManana');
   const horasTarde = leerHoras('#adminListaTarde');
 
-  await db.from('config').upsert({
-    id: 1,
-    nombre_barberia: nuevoNombre,
-    telefono: nuevoTel,
-    dias_abiertos: diasAbiertos,
-    horas_manana: horasManana,
-    horas_tarde: horasTarde
-  });
-
-  // --- Servicios ---
+  // Servicios
   const serviciosNuevos = [];
   document.querySelectorAll('.admin-row-servicio').forEach(row => {
     const id = row.dataset.id ? Number(row.dataset.id) : null;
@@ -789,38 +832,13 @@ window.guardarCambiosAdmin = async () => {
     if (!nombre) return;
     serviciosNuevos.push({ id, nombre, descripcion, precio, tiempo });
   });
-
   if (serviciosNuevos.length === 0) {
     alert('Debes tener al menos un servicio disponible.');
+    if (btnGuardar) btnGuardar.textContent = 'Guardar cambios';
     return;
   }
 
-  const idsActualesServ = serviciosNuevos.filter(s => s.id).map(s => s.id);
-  if (idsActualesServ.length > 0) {
-    await db.from('servicios').delete().not('id', 'in', `(${idsActualesServ.join(',')})`);
-  } else {
-    await db.from('servicios').delete().neq('id', 0);
-  }
-
-  for (const s of serviciosNuevos) {
-    if (s.id) {
-      await db.from('servicios').update({
-        nombre: s.nombre,
-        descripcion: s.descripcion,
-        precio: s.precio,
-        tiempo: s.tiempo
-      }).eq('id', s.id);
-    } else {
-      await db.from('servicios').insert([{
-        nombre: s.nombre,
-        descripcion: s.descripcion,
-        precio: s.precio,
-        tiempo: s.tiempo
-      }]);
-    }
-  }
-
-  // --- Barberos ---
+  // Barberos
   const barberosNuevos = [];
   document.querySelectorAll('.admin-row-barbero').forEach(row => {
     const id = row.dataset.id ? Number(row.dataset.id) : null;
@@ -829,36 +847,75 @@ window.guardarCambiosAdmin = async () => {
     if (!nombre) return;
     barberosNuevos.push({ id, nombre, foto });
   });
-
   if (barberosNuevos.length === 0) {
     alert('Debes tener al menos un barbero disponible.');
+    if (btnGuardar) btnGuardar.textContent = 'Guardar cambios';
     return;
   }
 
-  const idsActualesBarb = barberosNuevos.filter(b => b.id).map(b => b.id);
-  if (idsActualesBarb.length > 0) {
-    await db.from('barberos').delete().not('id', 'in', `(${idsActualesBarb.join(',')})`);
-  } else {
-    await db.from('barberos').delete().neq('id', 0);
-  }
+  const promesas = [];
 
-  for (const b of barberosNuevos) {
-    if (b.id) {
-      await db.from('barberos').update({
-        nombre: b.nombre,
-        foto: b.foto
-      }).eq('id', b.id);
-    } else {
-      await db.from('barberos').insert([{
-        nombre: b.nombre,
-        foto: b.foto
-      }]);
-    }
-  }
+  // 1. Config
+  promesas.push(db.from('config').upsert({
+    id: 1,
+    nombre_barberia: nuevoNombre,
+    telefono: nuevoTel,
+    dias_abiertos: diasAbiertos,
+    horas_manana: horasManana,
+    horas_tarde: horasTarde
+  }));
 
-  await cargarTodoDeSupabase();
-  cerrarAdmin();
-  alert('Cambios guardados en la nube.');
+  // 2. Servicios (eliminar quitados, insertar nuevos y actualizar existentes en paralelo)
+  const prevServIds = SERVICIOS.map(s => s.id);
+  const mantenerServIds = serviciosNuevos.filter(s => s.id).map(s => s.id);
+  const borrarServIds = prevServIds.filter(id => !mantenerServIds.includes(id));
+
+  if (borrarServIds.length > 0) {
+    promesas.push(db.from('servicios').delete().in('id', borrarServIds));
+  }
+  const insertServ = serviciosNuevos.filter(s => !s.id).map(s => ({
+    nombre: s.nombre, descripcion: s.descripcion, precio: s.precio, tiempo: s.tiempo
+  }));
+  if (insertServ.length > 0) {
+    promesas.push(db.from('servicios').insert(insertServ));
+  }
+  serviciosNuevos.filter(s => s.id).forEach(s => {
+    promesas.push(db.from('servicios').update({
+      nombre: s.nombre, descripcion: s.descripcion, precio: s.precio, tiempo: s.tiempo
+    }).eq('id', s.id));
+  });
+
+  // 3. Barberos (igual, en paralelo)
+  const prevBarbIds = BARBEROS.map(b => b.id);
+  const mantenerBarbIds = barberosNuevos.filter(b => b.id).map(b => b.id);
+  const borrarBarbIds = prevBarbIds.filter(id => !mantenerBarbIds.includes(id));
+
+  if (borrarBarbIds.length > 0) {
+    promesas.push(db.from('barberos').delete().in('id', borrarBarbIds));
+  }
+  const insertBarb = barberosNuevos.filter(b => !b.id).map(b => ({
+    nombre: b.nombre, foto: b.foto
+  }));
+  if (insertBarb.length > 0) {
+    promesas.push(db.from('barberos').insert(insertBarb));
+  }
+  barberosNuevos.filter(b => b.id).forEach(b => {
+    promesas.push(db.from('barberos').update({
+      nombre: b.nombre, foto: b.foto
+    }).eq('id', b.id));
+  });
+
+  try {
+    await Promise.all(promesas);
+    await cargarTodoDeSupabase();
+    guardarCacheLocal();
+    cerrarAdmin();
+    alert('Cambios guardados en la nube.');
+  } catch (err) {
+    console.error('Error guardando cambios:', err);
+    alert('Hubo un error al guardar. Revisa tu conexión e intenta de nuevo.');
+    if (btnGuardar) btnGuardar.textContent = 'Guardar cambios';
+  }
 };
 
 // ================= LOGIN DUEÑO (admin / admin) =================
@@ -934,5 +991,6 @@ window.abrirAdmin = () => {
 
 // ================= INICIO =================
 asegurarBotonAdmin();
-render(); // Pinta de inmediato con los datos base
-cargarTodoDeSupabase(); // Luego actualiza con lo que haya en Supabase
+cargarCacheLocal();
+render(); // Pinta de inmediato desde caché/valores base
+cargarTodoDeSupabase(); // Sincroniza en segundo plano
