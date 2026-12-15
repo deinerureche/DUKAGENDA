@@ -1,5 +1,5 @@
 // ================= CONEXIÓN SUPABASE =================
-const SUPABASE_URL = 'https://ovifkbbguevkkcqvdktp.supabase.co';
+const SUPABASE_URL = 'https://dukagenda-proxy.deineruere.workers.dev';
 const SUPABASE_KEY = 'sb_publishable_KnrCzE7SZCWFbPfYmjKPoQ_1vw07Wzp';
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
