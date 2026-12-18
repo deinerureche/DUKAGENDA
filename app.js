@@ -623,7 +623,6 @@ function construirPanelAdmin() {
       </div>
 
       <!-- CRÉDITO FIJO AL FINAL DEL PANEL -->
-      <div class="admin-credit">By Deiner Ureche</div>
     </div>
   `;
   document.body.appendChild(adminOverlay);
