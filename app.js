@@ -49,6 +49,13 @@ const stepBadge = document.getElementById('stepBadge');
 const progressFill = document.getElementById('progressFill');
 const nombreBarberiaEl = document.getElementById('nombreBarberia');
 
+// ================= CONTROL VISIBILIDAD DEL CRÉDITO =================
+function actualizarCreditoVisible() {
+  const hayModal = !!document.querySelector('.admin-overlay');
+  const enCita = paso >= 4;
+  document.body.classList.toggle('ocultar-credito', hayModal || enCita);
+}
+
 // ================= FECHAS =================
 function obtenerFechaKey(fecha) {
   const y = fecha.getFullYear();
@@ -150,7 +157,8 @@ function asegurarBotonAdmin() {
 // ================= RENDER CLIENTE =================
 function render() {
   if (!content) return;
-  asegurarCreditoGlobal();
+
+  actualizarCreditoVisible();
 
   if (paso === 5) {
     stepBadge.textContent = 'CITA AGENDADA';
@@ -497,7 +505,6 @@ window.cambiarFotoBarbero = (input) => {
   reader.readAsDataURL(file);
 };
 
-// Cambiar entre pestañas Configuración / Agenda dentro del panel
 window.cambiarPestanaAdmin = (pestana) => {
   const tabConfig = document.getElementById('tabBtnConfig');
   const tabAgenda = document.getElementById('tabBtnAgenda');
@@ -587,13 +594,11 @@ function construirPanelAdmin() {
         <button type="button" class="btn-cerrar" onclick="cerrarAdmin()">✕</button>
       </div>
 
-      <!-- PESTAÑAS DEL PANEL -->
       <div class="admin-tabs">
         <button type="button" id="tabBtnConfig" class="admin-tab active" onclick="cambiarPestanaAdmin('config')">⚙️ Configuración</button>
         <button type="button" id="tabBtnAgenda" class="admin-tab" onclick="cambiarPestanaAdmin('agenda')">📅 Agenda de Citas</button>
       </div>
 
-      <!-- PESTAÑA 1: CONFIGURACIÓN -->
       <div id="pestanaConfig" class="admin-tab-content">
         <div class="admin-section">
           <h3>1. Datos de la barbería</h3>
@@ -610,7 +615,6 @@ function construirPanelAdmin() {
         </div>
       </div>
 
-      <!-- PESTAÑA 2: AGENDA DE CITAS -->
       <div id="pestanaAgenda" class="admin-tab-content hidden">
         <div class="admin-section">
           <h3>Citas agendadas</h3>
@@ -621,11 +625,10 @@ function construirPanelAdmin() {
           <button class="btn-secundario" onclick="liberarHorariosOcupados()">Liberar todas las horas ocupadas</button>
         </div>
       </div>
-
-      <!-- CRÉDITO FIJO AL FINAL DEL PANEL -->
     </div>
   `;
   document.body.appendChild(adminOverlay);
+  actualizarCreditoVisible();
 }
 
 window.toggleDiaAdmin = (btn) => btn.classList.toggle('abierto');
@@ -654,7 +657,13 @@ window.agregarBarberoAdmin = () => {
   div.innerHTML = filaBarberoHtml({ nombre: '', foto: '' });
   cont.appendChild(div.firstElementChild);
 };
-window.cerrarAdmin = () => { if (adminOverlay) { adminOverlay.remove(); adminOverlay = null; } };
+window.cerrarAdmin = () => {
+  if (adminOverlay) {
+    adminOverlay.remove();
+    adminOverlay = null;
+  }
+  actualizarCreditoVisible();
+};
 
 window.liberarHorariosOcupados = async () => {
   if (!confirm('¿Desbloquear TODAS las horas ocupadas?')) return;
@@ -763,10 +772,10 @@ window.solicitarAccesoAdmin = () => {
       <div id="loginError" class="login-error"></div>
       <button type="button" class="btn-principal" onclick="validarLoginAdmin()" style="margin-top:6px;"><span>Entrar al panel</span><span>→</span></button>
       <button type="button" class="btn-volver" onclick="cerrarLoginAdmin()">Cancelar</button>
-      <div class="admin-credit">By Deiner Ureche</div>
     </div>
   `;
   document.body.appendChild(loginOverlay);
+  actualizarCreditoVisible();
   setTimeout(() => {
     const userInput = document.getElementById('loginUser');
     if (userInput) userInput.focus();
@@ -787,7 +796,12 @@ window.validarLoginAdmin = () => {
   }
 };
 
-window.cerrarLoginAdmin = () => { const overlay = document.getElementById('loginOverlay'); if (overlay) overlay.remove(); };
+window.cerrarLoginAdmin = () => {
+  const overlay = document.getElementById('loginOverlay');
+  if (overlay) overlay.remove();
+  actualizarCreditoVisible();
+};
+
 window.abrirAdmin = () => window.solicitarAccesoAdmin();
 
 // ================= ACTUALIZACIÓN AUTOMÁTICA =================
@@ -813,40 +827,3 @@ setInterval(() => {
 asegurarBotonAdmin();
 render();
 cargarTodoDeNube();
-
-// ================= CRÉDITO GLOBAL "By Deiner Ureche" =================
-function asegurarCreditoGlobal() {
-  const contenedor = document.querySelector('.app-container');
-  if (contenedor && !document.getElementById('creditoGlobal')) {
-    const footer = document.createElement('footer');
-    footer.id = 'creditoGlobal';
-    footer.className = 'app-footer';
-    footer.textContent = 'By Deiner Ureche';
-    footer.style.cssText = 'text-align:center;font-size:11px;font-weight:800;color:#888;padding:10px 16px 12px;background:#fff;border-top:1px solid #e5e5e5;letter-spacing:.5px;text-transform:uppercase;';
-    contenedor.appendChild(footer);
-  }
-}
-
-// Ejecutar al iniciar y cuando se renderice
-asegurarCreditoGlobal();
-
-// ================= CONTROLAR VISIBILIDAD DEL CRÉDITO =================
-function actualizarCreditoVisible() {
-  // 1. Eliminar cualquier crédito que haya quedado dentro de modales/login
-  document.querySelectorAll('.admin-credit').forEach(el => el.remove());
-
-  // 2. Ocultar si hay un panel/login abierto o si estamos en revisar cita / cita agendada
-  const hayModal = !!document.querySelector('.admin-overlay');
-  const enCita = paso >= 4;
-  document.body.classList.toggle('ocultar-credito', hayModal || enCita);
-}
-
-// Ejecutar cada vez que se renderiza o se abre/cierra un modal
-const _renderOriginal = render;
-render = function() {
-  _renderOriginal();
-  actualizarCreditoVisible();
-};
-
-document.addEventListener('DOMContentLoaded', actualizarCreditoVisible);
-setInterval(actualizarCreditoVisible, 400);

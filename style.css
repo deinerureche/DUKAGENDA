@@ -54,7 +54,6 @@ body {
   font-weight: 600;
   color: #333;
   outline: none;
-  border-bottom: 1px dashed #aaa;
   max-width: 110px;
   white-space: nowrap;
   overflow: hidden;
@@ -120,6 +119,28 @@ h2.titulo-paso {
   text-transform: uppercase;
 }
 
+/* Crédito único */
+.app-footer {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: #888;
+  padding: 10px 16px 12px;
+  background: #ffffff;
+  border-top: 1px solid #e5e5e5;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+/* Ocultar crédito en login, panel dueño, agenda o pasos de cita */
+body.ocultar-credito .app-footer,
+body.ocultar-credito #creditoGlobal,
+body:has(.admin-overlay) .app-footer,
+body:has(.admin-overlay) #creditoGlobal {
+  display: none !important;
+}
+
+/* Tarjeta barbero/servicio seleccionado */
 .barbero-seleccionado {
   display: flex;
   justify-content: space-between;
@@ -630,10 +651,11 @@ h2.titulo-paso {
   text-decoration: underline;
 }
 
+/* Panel Dueño */
 .admin-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(0, 0, 0, 0.65);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -658,7 +680,7 @@ h2.titulo-paso {
   align-items: center;
   border-bottom: 2px solid #111;
   padding-bottom: 10px;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .admin-header h2 {
@@ -677,6 +699,42 @@ h2.titulo-paso {
   border-radius: 50%;
   font-weight: 900;
   cursor: pointer;
+}
+
+/* Pestañas internas del Panel Dueño */
+.admin-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.admin-tab {
+  flex: 1;
+  padding: 10px 8px;
+  border: 1.5px solid #ccc;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+  cursor: pointer;
+  color: #555;
+  transition: 0.2s;
+}
+
+.admin-tab:hover {
+  border-color: #111;
+  color: #111;
+}
+
+.admin-tab.active {
+  background: #111;
+  color: #fff;
+  border-color: #111;
+}
+
+.admin-tab-content.hidden {
+  display: none;
 }
 
 .admin-section {
@@ -834,111 +892,7 @@ h2.titulo-paso {
   margin-top: 10px;
 }
 
-.login-box {
-  background: #fff;
-  width: 100%;
-  max-width: 340px;
-  border-radius: 18px;
-  padding: 22px;
-  box-shadow: 0 20px 50px rgba(0,0,0,0.3);
-  text-align: center;
-}
-
-.login-box h2 {
-  font-size: 20px;
-  font-weight: 900;
-  font-style: italic;
-  text-transform: uppercase;
-  margin-bottom: 6px;
-}
-
-.login-box p {
-  font-size: 12px;
-  color: #666;
-  margin-bottom: 16px;
-}
-
-.login-error {
-  color: #b00020;
-  font-size: 12px;
-  font-weight: 700;
-  margin-bottom: 10px;
-  min-height: 16px;
-}
-
-.admin-row-barbero {
-  align-items: center;
-}
-
-.barbero-preview {
-  width: 42px;
-  height: 42px;
-  border-radius: 8px;
-  object-fit: cover;
-  filter: grayscale(100%);
-  background: #e5e5e5;
-  flex-shrink: 0;
-  border: 1px solid #ccc;
-}
-
-.btn-foto-label {
-  background: #111;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 800;
-  padding: 8px 10px;
-  border-radius: 6px;
-  cursor: pointer;
-  white-space: nowrap;
-  text-align: center;
-  flex-shrink: 0;
-}
-
-.btn-foto-label:hover {
-  background: #333;
-}
-
-.btn-foto-label input[type="file"] {
-  display: none;
-}
-
-/* ====== PESTAÑAS INTERNAS DEL PANEL DUEÑO ====== */
-.admin-tabs {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 14px;
-}
-
-.admin-tab {
-  flex: 1;
-  padding: 10px 8px;
-  border: 1.5px solid #ccc;
-  border-radius: 10px;
-  background: #fff;
-  font-size: 12px;
-  font-weight: 900;
-  text-transform: uppercase;
-  cursor: pointer;
-  color: #555;
-  transition: 0.2s;
-}
-
-.admin-tab:hover {
-  border-color: #111;
-  color: #111;
-}
-
-.admin-tab.active {
-  background: #111;
-  color: #fff;
-  border-color: #111;
-}
-
-.admin-tab-content.hidden {
-  display: none;
-}
-
-/* ====== AGENDA DE CITAS ====== */
+/* Agenda de Citas en Panel Dueño */
 .agenda-lista {
   display: flex;
   flex-direction: column;
@@ -1000,54 +954,72 @@ h2.titulo-paso {
   font-size: 11px;
 }
 
-.admin-credit {
+/* Login Dueño */
+.login-box {
+  background: #fff;
+  width: 100%;
+  max-width: 340px;
+  border-radius: 18px;
+  padding: 22px;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.3);
   text-align: center;
-  font-size: 11px;
-  font-weight: 700;
-  color: #888;
-  margin-top: 14px;
-  padding-top: 10px;
-  border-top: 1px solid #e5e5e5;
-  letter-spacing: 0.4px;
 }
 
-/* ====== CRÉDITO GLOBAL EN TODA LA APP ====== */
-.app-footer {
-  text-align: center;
+.login-box h2 {
+  font-size: 20px;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.login-box p {
+  font-size: 12px;
+  color: #666;
+  margin-bottom: 16px;
+}
+
+.login-error {
+  color: #b00020;
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 10px;
+  min-height: 16px;
+}
+
+/* Foto barbero galería */
+.admin-row-barbero {
+  align-items: center;
+}
+
+.barbero-preview {
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  object-fit: cover;
+  filter: grayscale(100%);
+  background: #e5e5e5;
+  flex-shrink: 0;
+  border: 1px solid #ccc;
+}
+
+.btn-foto-label {
+  background: #111;
+  color: #fff;
   font-size: 11px;
   font-weight: 800;
-  color: #888;
-  padding: 10px 16px 12px;
-  background: #ffffff;
-  border-top: 1px solid #e5e5e5;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  text-align: center;
+  flex-shrink: 0;
 }
 
-/* También en la pantalla final y modales */
-.login-box .admin-credit {
-  margin-top: 14px;
-  padding-top: 10px;
-  border-top: 1px solid #e5e5e5;
+.btn-foto-label:hover {
+  background: #333;
 }
 
-/* Ocultar crédito solo en el login y en el panel del dueño */
-.login-box .admin-credit,
-.admin-modal .admin-credit {
-  display: none !important;
-}
-
-/* Ocultar crédito dentro de cualquier modal/login/panel */
-.login-box .admin-credit,
-.admin-modal .admin-credit,
-.admin-credit {
-  display: none !important;
-}
-
-/* Ocultar el pie "By Deiner Ureche" cuando hay un modal abierto o cuando estás en la cita */
-body:has(.admin-overlay) .app-footer,
-body:has(.admin-overlay) #creditoGlobal,
-body.ocultar-credito .app-footer,
-body.ocultar-credito #creditoGlobal {
-  display: none !important;
+.btn-foto-label input[type="file"] {
+  display: none;
 }
