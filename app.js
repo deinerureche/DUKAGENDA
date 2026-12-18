@@ -43,29 +43,6 @@ let SERVICIOS = JSON.parse(JSON.stringify(DEFAULT_SERVICIOS));
 let BARBEROS = JSON.parse(JSON.stringify(DEFAULT_BARBEROS));
 let ocupadasCache = [];
 
-// ================= CACHÉ LOCAL =================
-function cargarCacheLocal() {
-  try {
-    const c = localStorage.getItem('duka_cache_config');
-    const s = localStorage.getItem('duka_cache_servicios');
-    const b = localStorage.getItem('duka_cache_barberos');
-    const o = localStorage.getItem('duka_cache_ocupadas');
-    if (c) config = { ...DEFAULT_CONFIG, ...JSON.parse(c) };
-    if (s) { const p = JSON.parse(s); if (Array.isArray(p) && p.length) SERVICIOS = p; }
-    if (b) { const p = JSON.parse(b); if (Array.isArray(p) && p.length) BARBEROS = p; }
-    if (o) { const p = JSON.parse(o); if (Array.isArray(p)) ocupadasCache = p; }
-  } catch (e) {}
-}
-
-function guardarCacheLocal() {
-  try {
-    localStorage.setItem('duka_cache_config', JSON.stringify(config));
-    localStorage.setItem('duka_cache_servicios', JSON.stringify(SERVICIOS));
-    localStorage.setItem('duka_cache_barberos', JSON.stringify(BARBEROS));
-    localStorage.setItem('duka_cache_ocupadas', JSON.stringify(ocupadasCache));
-  } catch (e) {}
-}
-
 // ================= DOM =================
 const content = document.getElementById('appContent');
 const stepBadge = document.getElementById('stepBadge');
@@ -122,20 +99,19 @@ function obtenerProximosDias() {
   return dias;
 }
 
-// ================= CARGAR DATOS DESDE D1 (WORKER) =================
+// ================= CARGAR DATOS DESDE D1 =================
 async function cargarTodoDeNube() {
   try {
-    const res = await fetch(`${API_URL}/api/datos`);
+    const res = await fetch(`${API_URL}/api/datos`, { cache: 'no-store' });
     if (!res.ok) throw new Error('Error de red');
     const data = await res.json();
 
     if (data.config) config = data.config;
     if (Array.isArray(data.barberos) && data.barberos.length > 0) BARBEROS = data.barberos;
     if (Array.isArray(data.servicios) && data.servicios.length > 0) SERVICIOS = data.servicios;
-    if (Array.isArray(data.ocupadas)) ocupadasCache = data.ocupadas;
+    ocupadasCache = Array.isArray(data.ocupadas) ? data.ocupadas : [];
 
     if (nombreBarberiaEl) nombreBarberiaEl.textContent = config.nombreBarberia;
-    guardarCacheLocal();
     render();
   } catch (err) {
     console.error('Error cargando datos:', err);
@@ -144,12 +120,11 @@ async function cargarTodoDeNube() {
 
 async function refrescarOcupadas() {
   try {
-    const res = await fetch(`${API_URL}/api/ocupadas`);
+    const res = await fetch(`${API_URL}/api/ocupadas`, { cache: 'no-store' });
     if (!res.ok) return;
     const data = await res.json();
     if (Array.isArray(data.ocupadas)) {
       ocupadasCache = data.ocupadas;
-      guardarCacheLocal();
     }
   } catch (e) {}
 }
@@ -157,21 +132,6 @@ async function refrescarOcupadas() {
 // ================= ESTADO RESERVA =================
 let paso = 1;
 let reserva = { barbero: null, servicio: null, dia: null, hora: null, cliente: '', telefonoCliente: '' };
-
-if (nombreBarberiaEl) {
-  nombreBarberiaEl.addEventListener('blur', async () => {
-    const nuevo = nombreBarberiaEl.textContent.trim() || 'Tu Barbería';
-    config.nombreBarberia = nuevo;
-    guardarCacheLocal();
-    try {
-      await fetch(`${API_URL}/api/admin`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ config })
-      });
-    } catch (e) {}
-  });
-}
 
 function asegurarBotonAdmin() {
   const headerRight = document.querySelector('.header-right') || (stepBadge ? stepBadge.parentElement : null);
@@ -410,6 +370,7 @@ window.confirmarCita = async () => {
   try {
     const res = await fetch(`${API_URL}/api/citas`, {
       method: 'POST',
+      cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         barbero_id: reserva.barbero.id,
@@ -443,7 +404,6 @@ window.confirmarCita = async () => {
     }
 
     ocupadasCache.push(claveCita(reserva.barbero.id, reserva.dia.fecha, reserva.hora.valor));
-    guardarCacheLocal();
     paso = 5;
     render();
     window.confirmarWhatsApp();
@@ -468,6 +428,7 @@ window.reiniciarApp = () => {
   reserva = { barbero: null, servicio: null, dia: null, hora: null, cliente: '', telefonoCliente: '' };
   paso = 1;
   render();
+  cargarTodoDeNube();
 };
 
 // ================= PANEL DEL DUEÑO =================
@@ -605,9 +566,8 @@ window.cerrarAdmin = () => { if (adminOverlay) { adminOverlay.remove(); adminOve
 
 window.liberarHorariosOcupados = async () => {
   if (!confirm('¿Desbloquear todas las horas ocupadas?')) return;
-  await fetch(`${API_URL}/api/citas`, { method: 'DELETE' });
+  await fetch(`${API_URL}/api/citas`, { method: 'DELETE', cache: 'no-store' });
   ocupadasCache = [];
-  guardarCacheLocal();
   alert('Horarios liberados.');
   cerrarAdmin();
   render();
@@ -664,6 +624,7 @@ window.guardarCambiosAdmin = async () => {
   try {
     const res = await fetch(`${API_URL}/api/admin`, {
       method: 'POST',
+      cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         config: {
@@ -736,8 +697,27 @@ window.validarLoginAdmin = () => {
 window.cerrarLoginAdmin = () => { const overlay = document.getElementById('loginOverlay'); if (overlay) overlay.remove(); };
 window.abrirAdmin = () => window.solicitarAccesoAdmin();
 
+// ================= ACTUALIZACIÓN AUTOMÁTICA ENTRE DISPOSITIVOS =================
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    cargarTodoDeNube();
+    if (paso === 3) refrescarOcupadas().then(() => { if (paso === 3) render(); });
+  }
+});
+
+window.addEventListener('focus', () => {
+  cargarTodoDeNube();
+  if (paso === 3) refrescarOcupadas().then(() => { if (paso === 3) render(); });
+});
+
+// Revisar cada 15 segundos cuando está en el calendario/horas
+setInterval(() => {
+  if (paso === 3 && !document.hidden) {
+    refrescarOcupadas().then(() => { if (paso === 3) render(); });
+  }
+}, 15000);
+
 // ================= INICIO =================
 asegurarBotonAdmin();
-cargarCacheLocal();
 render();
 cargarTodoDeNube();
