@@ -150,6 +150,7 @@ function asegurarBotonAdmin() {
 // ================= RENDER CLIENTE =================
 function render() {
   if (!content) return;
+  asegurarCreditoGlobal();
 
   if (paso === 5) {
     stepBadge.textContent = 'CITA AGENDADA';
@@ -813,3 +814,19 @@ setInterval(() => {
 asegurarBotonAdmin();
 render();
 cargarTodoDeNube();
+
+// ================= CRÉDITO GLOBAL "By Deiner Ureche" =================
+function asegurarCreditoGlobal() {
+  const contenedor = document.querySelector('.app-container');
+  if (contenedor && !document.getElementById('creditoGlobal')) {
+    const footer = document.createElement('footer');
+    footer.id = 'creditoGlobal';
+    footer.className = 'app-footer';
+    footer.textContent = 'By Deiner Ureche';
+    footer.style.cssText = 'text-align:center;font-size:11px;font-weight:800;color:#888;padding:10px 16px 12px;background:#fff;border-top:1px solid #e5e5e5;letter-spacing:.5px;text-transform:uppercase;';
+    contenedor.appendChild(footer);
+  }
+}
+
+// Ejecutar al iniciar y cuando se renderice
+asegurarCreditoGlobal();
