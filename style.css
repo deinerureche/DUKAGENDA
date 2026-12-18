@@ -1010,3 +1010,23 @@ h2.titulo-paso {
   border-top: 1px solid #e5e5e5;
   letter-spacing: 0.4px;
 }
+
+/* ====== CRÉDITO GLOBAL EN TODA LA APP ====== */
+.app-footer {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: #888;
+  padding: 10px 16px 12px;
+  background: #ffffff;
+  border-top: 1px solid #e5e5e5;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+/* También en la pantalla final y modales */
+.login-box .admin-credit {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid #e5e5e5;
+}

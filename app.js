@@ -763,6 +763,7 @@ window.solicitarAccesoAdmin = () => {
       <div id="loginError" class="login-error"></div>
       <button type="button" class="btn-principal" onclick="validarLoginAdmin()" style="margin-top:6px;"><span>Entrar al panel</span><span>→</span></button>
       <button type="button" class="btn-volver" onclick="cerrarLoginAdmin()">Cancelar</button>
+      <div class="admin-credit">By Deiner Ureche</div>
     </div>
   `;
   document.body.appendChild(loginOverlay);
