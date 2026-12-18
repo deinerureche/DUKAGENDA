@@ -1036,3 +1036,18 @@ h2.titulo-paso {
 .admin-modal .admin-credit {
   display: none !important;
 }
+
+/* Ocultar crédito dentro de cualquier modal/login/panel */
+.login-box .admin-credit,
+.admin-modal .admin-credit,
+.admin-credit {
+  display: none !important;
+}
+
+/* Ocultar el pie "By Deiner Ureche" cuando hay un modal abierto o cuando estás en la cita */
+body:has(.admin-overlay) .app-footer,
+body:has(.admin-overlay) #creditoGlobal,
+body.ocultar-credito .app-footer,
+body.ocultar-credito #creditoGlobal {
+  display: none !important;
+}

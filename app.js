@@ -829,3 +829,24 @@ function asegurarCreditoGlobal() {
 
 // Ejecutar al iniciar y cuando se renderice
 asegurarCreditoGlobal();
+
+// ================= CONTROLAR VISIBILIDAD DEL CRÉDITO =================
+function actualizarCreditoVisible() {
+  // 1. Eliminar cualquier crédito que haya quedado dentro de modales/login
+  document.querySelectorAll('.admin-credit').forEach(el => el.remove());
+
+  // 2. Ocultar si hay un panel/login abierto o si estamos en revisar cita / cita agendada
+  const hayModal = !!document.querySelector('.admin-overlay');
+  const enCita = paso >= 4;
+  document.body.classList.toggle('ocultar-credito', hayModal || enCita);
+}
+
+// Ejecutar cada vez que se renderiza o se abre/cierra un modal
+const _renderOriginal = render;
+render = function() {
+  _renderOriginal();
+  actualizarCreditoVisible();
+};
+
+document.addEventListener('DOMContentLoaded', actualizarCreditoVisible);
+setInterval(actualizarCreditoVisible, 400);
