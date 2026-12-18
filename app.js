@@ -147,7 +147,7 @@ function asegurarBotonAdmin() {
   btnAdmin.onclick = () => window.abrirAdmin();
 }
 
-// ================= RENDER =================
+// ================= RENDER CLIENTE =================
 function render() {
   if (!content) return;
 
@@ -323,7 +323,7 @@ function render() {
   }
 }
 
-// ================= ACCIONES =================
+// ================= ACCIONES CLIENTE =================
 window.irAlPaso = (n) => {
   paso = n;
   render();
@@ -431,7 +431,7 @@ window.reiniciarApp = () => {
   cargarTodoDeNube();
 };
 
-// ================= PANEL DEL DUEÑO =================
+// ================= PANEL DEL DUEÑO CON PESTAÑAS =================
 let adminOverlay = null;
 
 function filaHoraHtml(turno, h) {
@@ -496,6 +496,74 @@ window.cambiarFotoBarbero = (input) => {
   reader.readAsDataURL(file);
 };
 
+// Cambiar entre pestañas Configuración / Agenda dentro del panel
+window.cambiarPestanaAdmin = (pestana) => {
+  const tabConfig = document.getElementById('tabBtnConfig');
+  const tabAgenda = document.getElementById('tabBtnAgenda');
+  const contConfig = document.getElementById('pestanaConfig');
+  const contAgenda = document.getElementById('pestanaAgenda');
+
+  if (!tabConfig || !tabAgenda || !contConfig || !contAgenda) return;
+
+  if (pestana === 'agenda') {
+    tabConfig.classList.remove('active');
+    tabAgenda.classList.add('active');
+    contConfig.classList.add('hidden');
+    contAgenda.classList.remove('hidden');
+    cargarAgendaAdmin();
+  } else {
+    tabAgenda.classList.remove('active');
+    tabConfig.classList.add('active');
+    contAgenda.classList.add('hidden');
+    contConfig.classList.remove('hidden');
+  }
+};
+
+async function cargarAgendaAdmin() {
+  const cont = document.getElementById('adminAgendaLista');
+  if (!cont) return;
+  cont.innerHTML = `<div class="agenda-vacia">Cargando agenda...</div>`;
+  try {
+    const res = await fetch(`${API_URL}/api/agenda`, { cache: 'no-store' });
+    const data = await res.json();
+    const citas = Array.isArray(data.citas) ? data.citas : [];
+
+    if (citas.length === 0) {
+      cont.innerHTML = `<div class="agenda-vacia">No hay citas agendadas aún.</div>`;
+      return;
+    }
+
+    cont.innerHTML = citas.map(c => {
+      const tel = (c.telefono_cliente || '').replace(/\D/g, '');
+      const linkWa = tel ? `<a href="https://wa.me/${tel}" target="_blank">WhatsApp: ${tel}</a>` : `<span>Sin WhatsApp</span>`;
+      return `
+        <div class="agenda-item">
+          <div class="agenda-item-info">
+            <strong>${c.dia_texto || c.fecha} · ${c.hora_valor || c.hora}</strong>
+            <span>👤 ${c.cliente || 'Sin nombre'} — ${linkWa}</span>
+            <span>✂️ ${c.barbero_nombre || ''} · ${c.servicio_nombre || ''} (${c.servicio_precio || ''})</span>
+          </div>
+          <button type="button" class="btn-eliminar" title="Eliminar cita" onclick="eliminarCitaIndividual(${c.id})">✕</button>
+        </div>
+      `;
+    }).join('');
+  } catch (e) {
+    cont.innerHTML = `<div class="agenda-vacia">Error al cargar la agenda.</div>`;
+  }
+}
+
+window.eliminarCitaIndividual = async (id) => {
+  if (!confirm('¿Eliminar esta cita y liberar la hora?')) return;
+  try {
+    await fetch(`${API_URL}/api/citas/${id}`, { method: 'DELETE', cache: 'no-store' });
+    await refrescarOcupadas();
+    await cargarAgendaAdmin();
+    render();
+  } catch (e) {
+    alert('No se pudo eliminar la cita.');
+  }
+};
+
 function construirPanelAdmin() {
   if (adminOverlay) adminOverlay.remove();
   adminOverlay = document.createElement('div');
@@ -517,20 +585,44 @@ function construirPanelAdmin() {
         <h2>Panel del Dueño</h2>
         <button type="button" class="btn-cerrar" onclick="cerrarAdmin()">✕</button>
       </div>
-      <div class="admin-section">
-        <h3>1. Datos de la barbería</h3>
-        <div class="admin-field"><label>Nombre de la barbería</label><input id="adminNombre" class="admin-input" type="text" value="${config.nombreBarberia}"></div>
-        <div class="admin-field"><label>WhatsApp para recibir citas (ej: 57300...)</label><input id="adminTelefono" class="admin-input" type="text" value="${config.telefono}"></div>
+
+      <!-- PESTAÑAS DEL PANEL -->
+      <div class="admin-tabs">
+        <button type="button" id="tabBtnConfig" class="admin-tab active" onclick="cambiarPestanaAdmin('config')">⚙️ Configuración</button>
+        <button type="button" id="tabBtnAgenda" class="admin-tab" onclick="cambiarPestanaAdmin('agenda')">📅 Agenda de Citas</button>
       </div>
-      <div class="admin-section"><h3>2. Días que abres</h3><div class="admin-dias">${diasHtml}</div></div>
-      <div class="admin-section"><h3>3. Horarios — Mañana</h3><div id="adminListaManana">${horasMananaHtml}</div><button type="button" class="btn-agregar" onclick="agregarHoraAdmin('manana')">+ Agregar horario de mañana</button></div>
-      <div class="admin-section"><h3>4. Horarios — Tarde</h3><div id="adminListaTarde">${horasTardeHtml}</div><button type="button" class="btn-agregar" onclick="agregarHoraAdmin('tarde')">+ Agregar horario de tarde</button></div>
-      <div class="admin-section"><h3>5. Cortes y Servicios</h3><div id="adminListaServicios">${serviciosHtml}</div><button type="button" class="btn-agregar" onclick="agregarServicioAdmin()">+ Agregar servicio</button></div>
-      <div class="admin-section"><h3>6. Barberos</h3><div id="adminListaBarberos">${barberosHtml}</div><button type="button" class="btn-agregar" onclick="agregarBarberoAdmin()">+ Agregar barbero</button></div>
-      <div class="admin-footer">
-        <button class="btn-principal" onclick="guardarCambiosAdmin()"><span>Guardar cambios</span><span>✓</span></button>
-        <button class="btn-secundario" onclick="liberarHorariosOcupados()">Liberar horarios ocupados</button>
+
+      <!-- PESTAÑA 1: CONFIGURACIÓN -->
+      <div id="pestanaConfig" class="admin-tab-content">
+        <div class="admin-section">
+          <h3>1. Datos de la barbería</h3>
+          <div class="admin-field"><label>Nombre de la barbería</label><input id="adminNombre" class="admin-input" type="text" value="${config.nombreBarberia}"></div>
+          <div class="admin-field"><label>WhatsApp para recibir citas (ej: 57300...)</label><input id="adminTelefono" class="admin-input" type="text" value="${config.telefono}"></div>
+        </div>
+        <div class="admin-section"><h3>2. Días que abres</h3><div class="admin-dias">${diasHtml}</div></div>
+        <div class="admin-section"><h3>3. Horarios — Mañana</h3><div id="adminListaManana">${horasMananaHtml}</div><button type="button" class="btn-agregar" onclick="agregarHoraAdmin('manana')">+ Agregar horario de mañana</button></div>
+        <div class="admin-section"><h3>4. Horarios — Tarde</h3><div id="adminListaTarde">${horasTardeHtml}</div><button type="button" class="btn-agregar" onclick="agregarHoraAdmin('tarde')">+ Agregar horario de tarde</button></div>
+        <div class="admin-section"><h3>5. Cortes y Servicios</h3><div id="adminListaServicios">${serviciosHtml}</div><button type="button" class="btn-agregar" onclick="agregarServicioAdmin()">+ Agregar servicio</button></div>
+        <div class="admin-section"><h3>6. Barberos</h3><div id="adminListaBarberos">${barberosHtml}</div><button type="button" class="btn-agregar" onclick="agregarBarberoAdmin()">+ Agregar barbero</button></div>
+        <div class="admin-footer">
+          <button class="btn-principal" onclick="guardarCambiosAdmin()"><span>Guardar cambios</span><span>✓</span></button>
+        </div>
       </div>
+
+      <!-- PESTAÑA 2: AGENDA DE CITAS -->
+      <div id="pestanaAgenda" class="admin-tab-content hidden">
+        <div class="admin-section">
+          <h3>Citas agendadas</h3>
+          <div id="adminAgendaLista" class="agenda-lista"></div>
+          <button type="button" class="btn-agregar" onclick="cargarAgendaAdmin()">↻ Actualizar agenda</button>
+        </div>
+        <div class="admin-footer">
+          <button class="btn-secundario" onclick="liberarHorariosOcupados()">Liberar todas las horas ocupadas</button>
+        </div>
+      </div>
+
+      <!-- CRÉDITO FIJO AL FINAL DEL PANEL -->
+      <div class="admin-credit">By Deiner Ureche</div>
     </div>
   `;
   document.body.appendChild(adminOverlay);
@@ -565,16 +657,16 @@ window.agregarBarberoAdmin = () => {
 window.cerrarAdmin = () => { if (adminOverlay) { adminOverlay.remove(); adminOverlay = null; } };
 
 window.liberarHorariosOcupados = async () => {
-  if (!confirm('¿Desbloquear todas las horas ocupadas?')) return;
+  if (!confirm('¿Desbloquear TODAS las horas ocupadas?')) return;
   await fetch(`${API_URL}/api/citas`, { method: 'DELETE', cache: 'no-store' });
   ocupadasCache = [];
+  await cargarAgendaAdmin();
   alert('Horarios liberados.');
-  cerrarAdmin();
   render();
 };
 
 window.guardarCambiosAdmin = async () => {
-  const btnGuardar = adminOverlay?.querySelector('.admin-footer .btn-principal span');
+  const btnGuardar = adminOverlay?.querySelector('#pestanaConfig .btn-principal span');
   if (btnGuardar) btnGuardar.textContent = 'Guardando...';
 
   const nuevoNombre = document.getElementById('adminNombre').value.trim() || 'Tu Barbería';
@@ -697,7 +789,7 @@ window.validarLoginAdmin = () => {
 window.cerrarLoginAdmin = () => { const overlay = document.getElementById('loginOverlay'); if (overlay) overlay.remove(); };
 window.abrirAdmin = () => window.solicitarAccesoAdmin();
 
-// ================= ACTUALIZACIÓN AUTOMÁTICA ENTRE DISPOSITIVOS =================
+// ================= ACTUALIZACIÓN AUTOMÁTICA =================
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {
     cargarTodoDeNube();
@@ -710,7 +802,6 @@ window.addEventListener('focus', () => {
   if (paso === 3) refrescarOcupadas().then(() => { if (paso === 3) render(); });
 });
 
-// Revisar cada 15 segundos cuando está en el calendario/horas
 setInterval(() => {
   if (paso === 3 && !document.hidden) {
     refrescarOcupadas().then(() => { if (paso === 3) render(); });

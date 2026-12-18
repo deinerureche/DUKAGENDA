@@ -901,3 +901,112 @@ h2.titulo-paso {
 .btn-foto-label input[type="file"] {
   display: none;
 }
+
+/* ====== PESTAÑAS INTERNAS DEL PANEL DUEÑO ====== */
+.admin-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.admin-tab {
+  flex: 1;
+  padding: 10px 8px;
+  border: 1.5px solid #ccc;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+  cursor: pointer;
+  color: #555;
+  transition: 0.2s;
+}
+
+.admin-tab:hover {
+  border-color: #111;
+  color: #111;
+}
+
+.admin-tab.active {
+  background: #111;
+  color: #fff;
+  border-color: #111;
+}
+
+.admin-tab-content.hidden {
+  display: none;
+}
+
+/* ====== AGENDA DE CITAS ====== */
+.agenda-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
+  margin-bottom: 10px;
+}
+
+.agenda-vacia {
+  font-size: 12px;
+  color: #666;
+  background: #f9f9f9;
+  padding: 14px;
+  border-radius: 8px;
+  text-align: center;
+  border: 1px dashed #ccc;
+}
+
+.agenda-item {
+  background: #f9f9f9;
+  border: 1px solid #e5e5e5;
+  border-left: 4px solid #111;
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 12px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.agenda-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+}
+
+.agenda-item-info strong {
+  font-size: 13px;
+  color: #111;
+}
+
+.agenda-item-info span {
+  color: #555;
+}
+
+.agenda-item a {
+  color: #111;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.agenda-item .btn-eliminar {
+  width: 26px;
+  height: 26px;
+  font-size: 11px;
+}
+
+.admin-credit {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #888;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid #e5e5e5;
+  letter-spacing: 0.4px;
+}
