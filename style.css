@@ -1030,3 +1030,9 @@ h2.titulo-paso {
   padding-top: 10px;
   border-top: 1px solid #e5e5e5;
 }
+
+/* Ocultar crédito solo en el login y en el panel del dueño */
+.login-box .admin-credit,
+.admin-modal .admin-credit {
+  display: none !important;
+}
