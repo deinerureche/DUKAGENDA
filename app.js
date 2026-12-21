@@ -1,7 +1,6 @@
 // ================= CONEXIÓN CLOUDFLARE WORKER + D1 =================
 const API_URL = 'https://dukagenda-proxy.deineruere.workers.dev';
 
-// ================= DATOS POR DEFECTO =================
 const PLACEHOLDER_FOTO = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Crect width='120' height='120' fill='%23dddddd'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' font-size='14' fill='%23666666'%3ESin foto%3C/text%3E%3C/svg%3E";
 
 const DEFAULT_CONFIG = {
@@ -43,20 +42,17 @@ let SERVICIOS = JSON.parse(JSON.stringify(DEFAULT_SERVICIOS));
 let BARBEROS = JSON.parse(JSON.stringify(DEFAULT_BARBEROS));
 let ocupadasCache = [];
 
-// ================= DOM =================
 const content = document.getElementById('appContent');
 const stepBadge = document.getElementById('stepBadge');
 const progressFill = document.getElementById('progressFill');
 const nombreBarberiaEl = document.getElementById('nombreBarberia');
 
-// ================= CONTROL VISIBILIDAD DEL CRÉDITO =================
 function actualizarCreditoVisible() {
   const hayModal = !!document.querySelector('.admin-overlay');
   const enCita = paso >= 4;
   document.body.classList.toggle('ocultar-credito', hayModal || enCita);
 }
 
-// ================= FECHAS =================
 function obtenerFechaKey(fecha) {
   const y = fecha.getFullYear();
   const m = String(fecha.getMonth() + 1).padStart(2, '0');
@@ -106,7 +102,6 @@ function obtenerProximosDias() {
   return dias;
 }
 
-// ================= CARGAR DATOS DESDE D1 =================
 async function cargarTodoDeNube() {
   try {
     const res = await fetch(`${API_URL}/api/datos`, { cache: 'no-store' });
@@ -130,15 +125,20 @@ async function refrescarOcupadas() {
     const res = await fetch(`${API_URL}/api/ocupadas`, { cache: 'no-store' });
     if (!res.ok) return;
     const data = await res.json();
-    if (Array.isArray(data.ocupadas)) {
-      ocupadasCache = data.ocupadas;
-    }
+    if (Array.isArray(data.ocupadas)) ocupadasCache = data.ocupadas;
   } catch (e) {}
 }
 
-// ================= ESTADO RESERVA =================
 let paso = 1;
-let reserva = { barbero: null, servicio: null, dia: null, hora: null, cliente: '', telefonoCliente: '' };
+let reserva = {
+  barbero: null,
+  servicio: null,
+  dia: null,
+  hora: null,
+  cliente: '',
+  telefonoCliente: '',
+  payloadCita: null
+};
 
 function asegurarBotonAdmin() {
   const headerRight = document.querySelector('.header-right') || (stepBadge ? stepBadge.parentElement : null);
@@ -154,10 +154,8 @@ function asegurarBotonAdmin() {
   btnAdmin.onclick = () => window.abrirAdmin();
 }
 
-// ================= RENDER CLIENTE =================
 function render() {
   if (!content) return;
-
   actualizarCreditoVisible();
 
   if (paso === 5) {
@@ -303,7 +301,7 @@ function render() {
       <input type="text" id="inputCliente" class="input-cliente" placeholder="Escribe tu nombre (Ej: Andrés)" value="${reserva.cliente}">
       <input type="tel" id="inputTelefonoCliente" class="input-cliente" placeholder="Tu WhatsApp con indicativo (Ej: 573001234567)" value="${reserva.telefonoCliente}">
       <button class="btn-principal" onclick="confirmarCita()">
-        <span>Confirmar cita y enviar WhatsApp</span><span>→</span>
+        <span>Confirmar cita</span><span>→</span>
       </button>
       <button class="btn-volver" onclick="irAlPaso(3)">← Volver</button>
     `;
@@ -323,8 +321,9 @@ function render() {
             <span>${reserva.servicio.nombre} con ${reserva.barbero.nombre} · ${reserva.servicio.precio}</span>
           </div>
         </div>
+        <div id="estadoConfirmacion" style="font-size:12px;font-weight:700;color:#555;margin-bottom:10px;text-align:center;"></div>
         <button class="btn-principal" onclick="confirmarWhatsApp()">
-          <span>Reenviar confirmación a WhatsApp</span><span>→</span>
+          <span>Enviar confirmación a WhatsApp</span><span>→</span>
         </button>
         <button class="btn-secundario" onclick="reiniciarApp()">Agendar otra cita</button>
       </div>
@@ -332,7 +331,6 @@ function render() {
   }
 }
 
-// ================= ACCIONES CLIENTE =================
 window.irAlPaso = (n) => {
   paso = n;
   render();
@@ -376,25 +374,27 @@ window.confirmarCita = async () => {
   reserva.telefonoCliente = telCliente;
   const timestampCita = parsearHoraFecha(reserva.dia.fecha, reserva.hora.valor);
 
+  const payloadCita = {
+    barbero_id: reserva.barbero.id,
+    fecha: obtenerFechaKey(reserva.dia.fecha),
+    hora: reserva.hora.valor,
+    cliente: reserva.cliente,
+    telefono_cliente: reserva.telefonoCliente,
+    servicio_id: reserva.servicio.id,
+    servicio_nombre: reserva.servicio.nombre,
+    servicio_precio: reserva.servicio.precio,
+    barbero_nombre: reserva.barbero.nombre,
+    dia_texto: reserva.dia.textoLargo,
+    hora_valor: reserva.hora.valor,
+    timestamp_cita: timestampCita
+  };
+
   try {
     const res = await fetch(`${API_URL}/api/citas`, {
       method: 'POST',
       cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        barbero_id: reserva.barbero.id,
-        fecha: obtenerFechaKey(reserva.dia.fecha),
-        hora: reserva.hora.valor,
-        cliente: reserva.cliente,
-        telefono_cliente: reserva.telefonoCliente,
-        servicio_id: reserva.servicio.id,
-        servicio_nombre: reserva.servicio.nombre,
-        servicio_precio: reserva.servicio.precio,
-        barbero_nombre: reserva.barbero.nombre,
-        dia_texto: reserva.dia.textoLargo,
-        hora_valor: reserva.hora.valor,
-        timestamp_cita: timestampCita
-      })
+      body: JSON.stringify(payloadCita)
     });
 
     if (res.status === 409) {
@@ -413,34 +413,66 @@ window.confirmarCita = async () => {
     }
 
     ocupadasCache.push(claveCita(reserva.barbero.id, reserva.dia.fecha, reserva.hora.valor));
+    reserva.payloadCita = payloadCita;
+
     paso = 5;
     render();
-    window.confirmarWhatsApp();
   } catch (e) {
     alert('Error de conexión al guardar la cita. Revisa tu internet e intenta de nuevo.');
   }
 };
 
-window.confirmarWhatsApp = () => {
-  const nombreBarberia = config.nombreBarberia || 'Mi Barbería';
-  const telefonoBarberia = (config.telefono || '573000000000').replace(/\D/g, '');
-  const mensaje = `¡Hola ${nombreBarberia}! Confirmo mi cita en DUKAGENDA:%0A%0A` +
-    `👤 Cliente: ${reserva.cliente}%0A` +
-    `✂️ Barbero: ${reserva.barbero.nombre}%0A` +
-    `💈 Servicio: ${reserva.servicio.nombre} (${reserva.servicio.precio})%0A` +
-    `📅 Día: ${reserva.dia.textoLargo}%0A` +
-    `⏰ Hora: ${reserva.hora.valor}`;
-  window.open(`https://wa.me/${telefonoBarberia}?text=${mensaje}`, '_blank');
+window.confirmarWhatsApp = async () => {
+  const payload = reserva.payloadCita || {
+    cliente: reserva.cliente,
+    telefono_cliente: reserva.telefonoCliente,
+    barbero_nombre: reserva.barbero?.nombre,
+    servicio_nombre: reserva.servicio?.nombre,
+    servicio_precio: reserva.servicio?.precio,
+    dia_texto: reserva.dia?.textoLargo,
+    hora_valor: reserva.hora?.valor
+  };
+
+  const statusEl = document.getElementById('estadoConfirmacion');
+  if (statusEl) statusEl.textContent = 'Enviando confirmación por WhatsApp...';
+
+  try {
+    const res = await fetch(`${API_URL}/api/confirmar-whatsapp`, {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+
+    if (statusEl) {
+      if (data.enviadoCliente || data.enviadoDueno) {
+        statusEl.textContent = '✅ Confirmación enviada a WhatsApp.';
+      } else {
+        statusEl.textContent = 'No se pudo enviar el WhatsApp. Revisa Green API.';
+      }
+    }
+  } catch (e) {
+    if (statusEl) statusEl.textContent = 'Error de conexión al enviar WhatsApp.';
+  }
 };
 
 window.reiniciarApp = () => {
-  reserva = { barbero: null, servicio: null, dia: null, hora: null, cliente: '', telefonoCliente: '' };
+  reserva = {
+    barbero: null,
+    servicio: null,
+    dia: null,
+    hora: null,
+    cliente: '',
+    telefonoCliente: '',
+    payloadCita: null
+  };
   paso = 1;
   render();
   cargarTodoDeNube();
 };
 
-// ================= PANEL DEL DUEÑO CON PESTAÑAS =================
+// ================= PANEL DEL DUEÑO =================
 let adminOverlay = null;
 
 function filaHoraHtml(turno, h) {
@@ -494,7 +526,8 @@ window.cambiarFotoBarbero = (input) => {
       let w = img.width, h = img.height;
       if (w > h) { if (w > MAX_SIZE) { h = Math.round((h * MAX_SIZE) / w); w = MAX_SIZE; } }
       else { if (h > MAX_SIZE) { w = Math.round((w * MAX_SIZE) / h); h = MAX_SIZE; } }
-      canvas.width = w; canvas.height = h;
+      canvas.width = w;
+      canvas.height = h;
       canvas.getContext('2d').drawImage(img, 0, 0, w, h);
       const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
       row.dataset.foto = dataUrl;
@@ -510,7 +543,6 @@ window.cambiarPestanaAdmin = (pestana) => {
   const tabAgenda = document.getElementById('tabBtnAgenda');
   const contConfig = document.getElementById('pestanaConfig');
   const contAgenda = document.getElementById('pestanaAgenda');
-
   if (!tabConfig || !tabAgenda || !contConfig || !contAgenda) return;
 
   if (pestana === 'agenda') {
@@ -609,221 +641,4 @@ function construirPanelAdmin() {
         <div class="admin-section"><h3>3. Horarios — Mañana</h3><div id="adminListaManana">${horasMananaHtml}</div><button type="button" class="btn-agregar" onclick="agregarHoraAdmin('manana')">+ Agregar horario de mañana</button></div>
         <div class="admin-section"><h3>4. Horarios — Tarde</h3><div id="adminListaTarde">${horasTardeHtml}</div><button type="button" class="btn-agregar" onclick="agregarHoraAdmin('tarde')">+ Agregar horario de tarde</button></div>
         <div class="admin-section"><h3>5. Cortes y Servicios</h3><div id="adminListaServicios">${serviciosHtml}</div><button type="button" class="btn-agregar" onclick="agregarServicioAdmin()">+ Agregar servicio</button></div>
-        <div class="admin-section"><h3>6. Barberos</h3><div id="adminListaBarberos">${barberosHtml}</div><button type="button" class="btn-agregar" onclick="agregarBarberoAdmin()">+ Agregar barbero</button></div>
-        <div class="admin-footer">
-          <button class="btn-principal" onclick="guardarCambiosAdmin()"><span>Guardar cambios</span><span>✓</span></button>
-        </div>
-      </div>
-
-      <div id="pestanaAgenda" class="admin-tab-content hidden">
-        <div class="admin-section">
-          <h3>Citas agendadas</h3>
-          <div id="adminAgendaLista" class="agenda-lista"></div>
-          <button type="button" class="btn-agregar" onclick="cargarAgendaAdmin()">↻ Actualizar agenda</button>
-        </div>
-        <div class="admin-footer">
-          <button class="btn-secundario" onclick="liberarHorariosOcupados()">Liberar todas las horas ocupadas</button>
-        </div>
-      </div>
-    </div>
-  `;
-  document.body.appendChild(adminOverlay);
-  actualizarCreditoVisible();
-}
-
-window.toggleDiaAdmin = (btn) => btn.classList.toggle('abierto');
-window.toggleHoraAdmin = (btn) => {
-  const row = btn.parentElement;
-  const activo = row.dataset.activo === '1';
-  row.dataset.activo = activo ? '0' : '1';
-  btn.className = `btn-toggle-hora ${!activo ? 'on' : 'off'}`;
-  btn.textContent = !activo ? 'Disponible' : 'Ocupado';
-};
-window.agregarHoraAdmin = (turno) => {
-  const cont = document.getElementById(turno === 'manana' ? 'adminListaManana' : 'adminListaTarde');
-  const div = document.createElement('div');
-  div.innerHTML = filaHoraHtml(turno, { valor: '12:00 p. m.', label: '12:00', activo: true });
-  cont.appendChild(div.firstElementChild);
-};
-window.agregarServicioAdmin = () => {
-  const cont = document.getElementById('adminListaServicios');
-  const div = document.createElement('div');
-  div.innerHTML = filaServicioHtml({ nombre: '', desc: '', precio: '', tiempo: '' });
-  cont.appendChild(div.firstElementChild);
-};
-window.agregarBarberoAdmin = () => {
-  const cont = document.getElementById('adminListaBarberos');
-  const div = document.createElement('div');
-  div.innerHTML = filaBarberoHtml({ nombre: '', foto: '' });
-  cont.appendChild(div.firstElementChild);
-};
-window.cerrarAdmin = () => {
-  if (adminOverlay) {
-    adminOverlay.remove();
-    adminOverlay = null;
-  }
-  actualizarCreditoVisible();
-};
-
-window.liberarHorariosOcupados = async () => {
-  if (!confirm('¿Desbloquear TODAS las horas ocupadas?')) return;
-  await fetch(`${API_URL}/api/citas`, { method: 'DELETE', cache: 'no-store' });
-  ocupadasCache = [];
-  await cargarAgendaAdmin();
-  alert('Horarios liberados.');
-  render();
-};
-
-window.guardarCambiosAdmin = async () => {
-  const btnGuardar = adminOverlay?.querySelector('#pestanaConfig .btn-principal span');
-  if (btnGuardar) btnGuardar.textContent = 'Guardando...';
-
-  const nuevoNombre = document.getElementById('adminNombre').value.trim() || 'Tu Barbería';
-  const nuevoTel = document.getElementById('adminTelefono').value.trim() || '573000000000';
-
-  const diasAbiertos = [];
-  document.querySelectorAll('.dia-toggle').forEach(btn => {
-    if (btn.classList.contains('abierto')) diasAbiertos.push(Number(btn.dataset.dia));
-  });
-
-  const leerHoras = (selector) => {
-    const lista = [];
-    document.querySelectorAll(`${selector} .admin-row`).forEach(row => {
-      const valor = row.querySelector('.input-hora-valor').value.trim();
-      const label = row.querySelector('.input-hora-label').value.trim();
-      if (!valor) return;
-      lista.push({ valor, label: label || valor, activo: row.dataset.activo === '1' });
-    });
-    return lista;
-  };
-
-  const horasManana = leerHoras('#adminListaManana');
-  const horasTarde = leerHoras('#adminListaTarde');
-
-  const serviciosNuevos = [];
-  document.querySelectorAll('.admin-row-servicio').forEach(row => {
-    const id = row.dataset.id ? Number(row.dataset.id) : null;
-    const nombre = row.querySelector('.srv-nombre').value.trim();
-    const descripcion = row.querySelector('.srv-desc').value.trim() || 'Servicio de barbería';
-    const precio = row.querySelector('.srv-precio').value.trim() || '$0';
-    const tiempo = row.querySelector('.srv-tiempo').value.trim() || '30 min';
-    if (!nombre) return;
-    serviciosNuevos.push({ id, nombre, desc: descripcion, descripcion, precio, tiempo });
-  });
-  if (serviciosNuevos.length === 0) { alert('Debes tener al menos un servicio.'); if (btnGuardar) btnGuardar.textContent = 'Guardar cambios'; return; }
-
-  const barberosNuevos = [];
-  document.querySelectorAll('.admin-row-barbero').forEach(row => {
-    const id = row.dataset.id ? Number(row.dataset.id) : null;
-    const nombre = row.querySelector('.barbero-nombre').value.trim();
-    const foto = row.dataset.foto || `https://i.pravatar.cc/150?u=${encodeURIComponent(nombre)}`;
-    if (!nombre) return;
-    barberosNuevos.push({ id, nombre, foto });
-  });
-  if (barberosNuevos.length === 0) { alert('Debes tener al menos un barbero.'); if (btnGuardar) btnGuardar.textContent = 'Guardar cambios'; return; }
-
-  try {
-    const res = await fetch(`${API_URL}/api/admin`, {
-      method: 'POST',
-      cache: 'no-store',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        config: {
-          nombreBarberia: nuevoNombre,
-          telefono: nuevoTel,
-          diasAbiertos,
-          horasManana,
-          horasTarde
-        },
-        servicios: serviciosNuevos,
-        barberos: barberosNuevos
-      })
-    });
-
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      alert('Error al guardar: ' + (err.message || res.status));
-      if (btnGuardar) btnGuardar.textContent = 'Guardar cambios';
-      return;
-    }
-
-    await cargarTodoDeNube();
-    cerrarAdmin();
-    alert('Cambios guardados en la nube.');
-  } catch (e) {
-    alert('Error de conexión al guardar.');
-    if (btnGuardar) btnGuardar.textContent = 'Guardar cambios';
-  }
-};
-
-// ================= LOGIN DUEÑO =================
-window.solicitarAccesoAdmin = () => {
-  const existente = document.getElementById('loginOverlay');
-  if (existente) existente.remove();
-  const loginOverlay = document.createElement('div');
-  loginOverlay.id = 'loginOverlay';
-  loginOverlay.className = 'admin-overlay';
-  loginOverlay.innerHTML = `
-    <div class="login-box">
-      <h2>Acceso Dueño</h2>
-      <p>Ingresa tus credenciales para administrar DUKAGENDA</p>
-      <div class="admin-field" style="text-align:left;"><label>Usuario</label><input id="loginUser" class="admin-input" type="text" autocomplete="off"></div>
-      <div class="admin-field" style="text-align:left;"><label>Contraseña</label><input id="loginPass" class="admin-input" type="password"></div>
-      <div id="loginError" class="login-error"></div>
-      <button type="button" class="btn-principal" onclick="validarLoginAdmin()" style="margin-top:6px;"><span>Entrar al panel</span><span>→</span></button>
-      <button type="button" class="btn-volver" onclick="cerrarLoginAdmin()">Cancelar</button>
-    </div>
-  `;
-  document.body.appendChild(loginOverlay);
-  actualizarCreditoVisible();
-  setTimeout(() => {
-    const userInput = document.getElementById('loginUser');
-    if (userInput) userInput.focus();
-    const passInput = document.getElementById('loginPass');
-    if (passInput) passInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') window.validarLoginAdmin(); });
-  }, 50);
-};
-
-window.validarLoginAdmin = () => {
-  const user = document.getElementById('loginUser')?.value.trim();
-  const pass = document.getElementById('loginPass')?.value.trim();
-  const errorEl = document.getElementById('loginError');
-  if (user === 'admin' && pass === 'admin') {
-    window.cerrarLoginAdmin();
-    construirPanelAdmin();
-  } else {
-    if (errorEl) errorEl.textContent = 'Usuario o contraseña incorrectos.';
-  }
-};
-
-window.cerrarLoginAdmin = () => {
-  const overlay = document.getElementById('loginOverlay');
-  if (overlay) overlay.remove();
-  actualizarCreditoVisible();
-};
-
-window.abrirAdmin = () => window.solicitarAccesoAdmin();
-
-// ================= ACTUALIZACIÓN AUTOMÁTICA =================
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) {
-    cargarTodoDeNube();
-    if (paso === 3) refrescarOcupadas().then(() => { if (paso === 3) render(); });
-  }
-});
-
-window.addEventListener('focus', () => {
-  cargarTodoDeNube();
-  if (paso === 3) refrescarOcupadas().then(() => { if (paso === 3) render(); });
-});
-
-setInterval(() => {
-  if (paso === 3 && !document.hidden) {
-    refrescarOcupadas().then(() => { if (paso === 3) render(); });
-  }
-}, 15000);
-
-// ================= INICIO =================
-asegurarBotonAdmin();
-render();
-cargarTodoDeNube();
+        <div class="admin-section"><h3>6. Barbers
