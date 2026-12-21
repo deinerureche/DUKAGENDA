@@ -49,6 +49,7 @@ const stepBadge = document.getElementById('stepBadge');
 const progressFill = document.getElementById('progressFill');
 const nombreBarberiaEl = document.getElementById('nombreBarberia');
 
+// ================= CONTROL VISIBILIDAD DEL CRÉDITO =================
 function actualizarCreditoVisible() {
   const hayModal = !!document.querySelector('.admin-overlay');
   const enCita = paso >= 4;
@@ -137,15 +138,7 @@ async function refrescarOcupadas() {
 
 // ================= ESTADO RESERVA =================
 let paso = 1;
-let reserva = {
-  barbero: null,
-  servicio: null,
-  dia: null,
-  hora: null,
-  cliente: '',
-  telefonoCliente: '',
-  payloadCita: null
-};
+let reserva = { barbero: null, servicio: null, dia: null, hora: null, cliente: '', telefonoCliente: '' };
 
 function asegurarBotonAdmin() {
   const headerRight = document.querySelector('.header-right') || (stepBadge ? stepBadge.parentElement : null);
