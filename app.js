@@ -416,7 +416,6 @@ window.confirmarCita = async () => {
     ocupadasCache.push(claveCita(reserva.barbero.id, reserva.dia.fecha, reserva.hora.valor));
     paso = 5;
     render();
-    window.confirmarWhatsApp();
   } catch (e) {
     alert('Error de conexión al guardar la cita. Revisa tu internet e intenta de nuevo.');
   }
