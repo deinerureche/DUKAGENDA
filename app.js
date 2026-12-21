@@ -303,7 +303,7 @@ function render() {
       <input type="text" id="inputCliente" class="input-cliente" placeholder="Escribe tu nombre (Ej: Andrés)" value="${reserva.cliente}">
       <input type="tel" id="inputTelefonoCliente" class="input-cliente" placeholder="Tu WhatsApp con indicativo (Ej: 573001234567)" value="${reserva.telefonoCliente}">
       <button class="btn-principal" onclick="confirmarCita()">
-        <span>Confirmar cita y enviar WhatsApp</span><span>→</span>
+        <span>Confirmar cita</span><span>→</span>
       </button>
       <button class="btn-volver" onclick="irAlPaso(3)">← Volver</button>
     `;
@@ -324,6 +324,7 @@ function render() {
           </div>
         </div>
         <button class="btn-principal" onclick="confirmarWhatsApp()">
+        <div id="estadoConfirmacion" style="font-size:12px;font-weight:700;color:#555;margin-bottom:10px;text-align:center;"></div>
           <span>Reenviar confirmación a WhatsApp</span><span>→</span>
         </button>
         <button class="btn-secundario" onclick="reiniciarApp()">Agendar otra cita</button>
@@ -415,22 +416,39 @@ window.confirmarCita = async () => {
     ocupadasCache.push(claveCita(reserva.barbero.id, reserva.dia.fecha, reserva.hora.valor));
     paso = 5;
     render();
-    window.confirmarWhatsApp();
   } catch (e) {
     alert('Error de conexión al guardar la cita. Revisa tu internet e intenta de nuevo.');
   }
 };
 
-window.confirmarWhatsApp = () => {
-  const nombreBarberia = config.nombreBarberia || 'Mi Barbería';
-  const telefonoBarberia = (config.telefono || '573000000000').replace(/\D/g, '');
-  const mensaje = `¡Hola ${nombreBarberia}! Confirmo mi cita en DUKAGENDA:%0A%0A` +
-    `👤 Cliente: ${reserva.cliente}%0A` +
-    `✂️ Barbero: ${reserva.barbero.nombre}%0A` +
-    `💈 Servicio: ${reserva.servicio.nombre} (${reserva.servicio.precio})%0A` +
-    `📅 Día: ${reserva.dia.textoLargo}%0A` +
-    `⏰ Hora: ${reserva.hora.valor}`;
-  window.open(`https://wa.me/${telefonoBarberia}?text=${mensaje}`, '_blank');
+window.confirmarWhatsApp = async () => {
+  const statusEl = document.getElementById('estadoConfirmacion');
+  if (statusEl) statusEl.textContent = 'Enviando confirmación por WhatsApp...';
+
+  try {
+    const res = await fetch(`${API_URL}/api/confirmar-whatsapp`, {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        cliente: reserva.cliente,
+        telefono_cliente: reserva.telefonoCliente,
+        barbero_nombre: reserva.barbero?.nombre,
+        servicio_nombre: reserva.servicio?.nombre,
+        servicio_precio: reserva.servicio?.precio,
+        dia_texto: reserva.dia?.textoLargo,
+        hora_valor: reserva.hora?.valor
+      })
+    });
+    const data = await res.json();
+    if (statusEl) {
+      statusEl.textContent = (data.enviadoCliente || data.enviadoDueno)
+        ? '✅ Confirmación enviada a WhatsApp.'
+        : 'No se pudo enviar el WhatsApp. Revisa Green API.';
+    }
+  } catch (e) {
+    if (statusEl) statusEl.textContent = 'Error de conexión al enviar WhatsApp.';
+  }
 };
 
 window.reiniciarApp = () => {
