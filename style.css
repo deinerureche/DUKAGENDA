@@ -119,6 +119,7 @@ h2.titulo-paso {
   text-transform: uppercase;
 }
 
+/* Crédito único */
 .app-footer {
   text-align: center;
   font-size: 11px;
@@ -131,6 +132,7 @@ h2.titulo-paso {
   text-transform: uppercase;
 }
 
+/* Ocultar crédito en login, panel dueño, agenda o pasos de cita */
 body.ocultar-credito .app-footer,
 body.ocultar-credito #creditoGlobal,
 body:has(.admin-overlay) .app-footer,
@@ -138,6 +140,7 @@ body:has(.admin-overlay) #creditoGlobal {
   display: none !important;
 }
 
+/* Tarjeta barbero/servicio seleccionado */
 .barbero-seleccionado {
   display: flex;
   justify-content: space-between;
@@ -648,6 +651,7 @@ body:has(.admin-overlay) #creditoGlobal {
   text-decoration: underline;
 }
 
+/* Panel Dueño */
 .admin-overlay {
   position: fixed;
   inset: 0;
@@ -697,6 +701,7 @@ body:has(.admin-overlay) #creditoGlobal {
   cursor: pointer;
 }
 
+/* Pestañas internas del Panel Dueño */
 .admin-tabs {
   display: flex;
   gap: 8px;
@@ -887,6 +892,7 @@ body:has(.admin-overlay) #creditoGlobal {
   margin-top: 10px;
 }
 
+/* Agenda de Citas en Panel Dueño */
 .agenda-lista {
   display: flex;
   flex-direction: column;
@@ -948,6 +954,7 @@ body:has(.admin-overlay) #creditoGlobal {
   font-size: 11px;
 }
 
+/* Login Dueño */
 .login-box {
   background: #fff;
   width: 100%;
@@ -980,6 +987,7 @@ body:has(.admin-overlay) #creditoGlobal {
   min-height: 16px;
 }
 
+/* Foto barbero galería */
 .admin-row-barbero {
   align-items: center;
 }
