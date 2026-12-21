@@ -625,12 +625,10 @@ function construirPanelAdmin() {
         <h2>Panel del Dueño</h2>
         <button type="button" class="btn-cerrar" onclick="cerrarAdmin()">✕</button>
       </div>
-
       <div class="admin-tabs">
         <button type="button" id="tabBtnConfig" class="admin-tab active" onclick="cambiarPestanaAdmin('config')">⚙️ Configuración</button>
         <button type="button" id="tabBtnAgenda" class="admin-tab" onclick="cambiarPestanaAdmin('agenda')">📅 Agenda de Citas</button>
       </div>
-
       <div id="pestanaConfig" class="admin-tab-content">
         <div class="admin-section">
           <h3>1. Datos de la barbería</h3>
@@ -639,5 +637,5 @@ function construirPanelAdmin() {
         </div>
         <div class="admin-section"><h3>2. Días que abres</h3><div class="admin-dias">${diasHtml}</div></div>
         <div class="admin-section"><h3>3. Horarios — Mañana</h3><div id="adminListaManana">${horasMananaHtml}</div><button type="button" class="btn-agregar" onclick="agregarHoraAdmin('manana')">+ Agregar horario de mañana</button></div>
-        <div class="admin-section"><h3>4. Horarios — Tarde</h3><div id="adminListaTarde">${horasTardeHtml}</div><button type="button" class="btn-agregar" onclick="agregarHoraAdmin('tarde')">+ Agregar horario de tarde</button></div>
-        <div class="admin-section"><h3>5. Cortes y Servicios</h3><div id="adminListaServicios">${serviciosHtml}</div><button type="button" class="btn-agregar" onclick="agregarServicioAdmin()">+ Agregar servicio</button></div
+        
+        
