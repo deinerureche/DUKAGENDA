@@ -827,4 +827,191 @@ body:has(.admin-overlay) #creditoGlobal {
 
 .btn-toggle-hora {
   padding: 6px 8px;
-  border
+  border-radius: 6px;
+  border: none;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-toggle-hora.on {
+  background: #111;
+  color: #fff;
+}
+
+.btn-toggle-hora.off {
+  background: #ddd;
+  color: #555;
+}
+
+.btn-eliminar {
+  background: #eee;
+  color: #111;
+  border: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  font-weight: 900;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.btn-eliminar:hover {
+  background: #111;
+  color: #fff;
+}
+
+.btn-agregar {
+  width: 100%;
+  background: #f3f4f6;
+  color: #111;
+  border: 1.5px dashed #888;
+  padding: 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  margin-top: 4px;
+}
+
+.btn-agregar:hover {
+  border-color: #111;
+  background: #e5e5e5;
+}
+
+.admin-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.agenda-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
+  margin-bottom: 10px;
+}
+
+.agenda-vacia {
+  font-size: 12px;
+  color: #666;
+  background: #f9f9f9;
+  padding: 14px;
+  border-radius: 8px;
+  text-align: center;
+  border: 1px dashed #ccc;
+}
+
+.agenda-item {
+  background: #f9f9f9;
+  border: 1px solid #e5e5e5;
+  border-left: 4px solid #111;
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 12px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.agenda-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+}
+
+.agenda-item-info strong {
+  font-size: 13px;
+  color: #111;
+}
+
+.agenda-item-info span {
+  color: #555;
+}
+
+.agenda-item a {
+  color: #111;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.agenda-item .btn-eliminar {
+  width: 26px;
+  height: 26px;
+  font-size: 11px;
+}
+
+.login-box {
+  background: #fff;
+  width: 100%;
+  max-width: 340px;
+  border-radius: 18px;
+  padding: 22px;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+  text-align: center;
+}
+
+.login-box h2 {
+  font-size: 20px;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.login-box p {
+  font-size: 12px;
+  color: #666;
+  margin-bottom: 16px;
+}
+
+.login-error {
+  color: #b00020;
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 10px;
+  min-height: 16px;
+}
+
+.admin-row-barbero {
+  align-items: center;
+}
+
+.barbero-preview {
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  object-fit: cover;
+  filter: grayscale(100%);
+  background: #e5e5e5;
+  flex-shrink: 0;
+  border: 1px solid #ccc;
+}
+
+.btn-foto-label {
+  background: #111;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.btn-foto-label:hover {
+  background: #333;
+}
+
+.btn-foto-label input[type="file"] {
+  display: none;
+}
