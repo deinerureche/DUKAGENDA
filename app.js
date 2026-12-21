@@ -642,3 +642,16 @@ function construirPanelAdmin() {
         <div class="admin-section"><h3>4. Horarios — Tarde</h3><div id="adminListaTarde">${horasTardeHtml}</div><button type="button" class="btn-agregar" onclick="agregarHoraAdmin('tarde')">+ Agregar horario de tarde</button></div>
         <div class="admin-section"><h3>5. Cortes y Servicios</h3><div id="adminListaServicios">${serviciosHtml}</div><button type="button" class="btn-agregar" onclick="agregarServicioAdmin()">+ Agregar servicio</button></div>
         <div class="admin-section"><h3>6. Barbers
+
+        // ================= BLOQUEO TOTAL DE WHATSAPP EN "REVISA TU CITA" =================
+const _confirmarCitaReal = window.confirmarCita;
+window.confirmarCita = async () => {
+  const _openOriginal = window.open;
+  // Bloquea cualquier intento de abrir wa.me durante la confirmación
+  window.open = () => null;
+  try {
+    await _confirmarCitaReal();
+  } finally {
+    window.open = _openOriginal;
+  }
+};
