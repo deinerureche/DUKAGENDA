@@ -416,40 +416,77 @@ window.confirmarCita = async () => {
     ocupadasCache.push(claveCita(reserva.barbero.id, reserva.dia.fecha, reserva.hora.valor));
     paso = 5;
     render();
+    window.confirmarWhatsApp();
   } catch (e) {
     alert('Error de conexión al guardar la cita. Revisa tu internet e intenta de nuevo.');
   }
 };
 
-window.confirmarWhatsApp = async () => {
-  const statusEl = document.getElementById('estadoConfirmacion');
-  if (statusEl) statusEl.textContent = 'Enviando confirmación por WhatsApp...';
+window.confirmarCita = async () => {
+  const nombre = document.getElementById('inputCliente')?.value.trim();
+  const telCliente = document.getElementById('inputTelefonoCliente')?.value.replace(/\D/g, '') || '';
+  if (!nombre) { alert('Por favor escribe tu nombre antes de confirmar.'); return; }
+
+  reserva.cliente = nombre;
+  reserva.telefonoCliente = telCliente;
+  const timestampCita = parsearHoraFecha(reserva.dia.fecha, reserva.hora.valor);
 
   try {
-    const res = await fetch(`${API_URL}/api/confirmar-whatsapp`, {
+    const res = await fetch(`${API_URL}/api/citas`, {
       method: 'POST',
       cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        barbero_id: reserva.barbero.id,
+        fecha: obtenerFechaKey(reserva.dia.fecha),
+        hora: reserva.hora.valor,
         cliente: reserva.cliente,
         telefono_cliente: reserva.telefonoCliente,
-        barbero_nombre: reserva.barbero?.nombre,
-        servicio_nombre: reserva.servicio?.nombre,
-        servicio_precio: reserva.servicio?.precio,
-        dia_texto: reserva.dia?.textoLargo,
-        hora_valor: reserva.hora?.valor
+        servicio_id: reserva.servicio.id,
+        servicio_nombre: reserva.servicio.nombre,
+        servicio_precio: reserva.servicio.precio,
+        barbero_nombre: reserva.barbero.nombre,
+        dia_texto: reserva.dia.textoLargo,
+        hora_valor: reserva.hora.valor,
+        timestamp_cita: timestampCita
       })
     });
-    const data = await res.json();
-    if (statusEl) {
-      statusEl.textContent = (data.enviadoCliente || data.enviadoDueno)
-        ? '✅ Confirmación enviada a WhatsApp.'
-        : 'No se pudo enviar el WhatsApp. Revisa Green API.';
+
+    if (res.status === 409) {
+      alert('Esa hora ya fue ocupada por otro cliente. Elige otra por favor.');
+      paso = 3;
+      reserva.hora = null;
+      await refrescarOcupadas();
+      render();
+      return;
     }
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      alert(`Error al guardar: ${err.message || res.status}`);
+      return;
+    }
+
+    ocupadasCache.push(claveCita(reserva.barbero.id, reserva.dia.fecha, reserva.hora.valor));
+    paso = 5;
+    render();
+    window.confirmarWhatsApp();
   } catch (e) {
-    if (statusEl) statusEl.textContent = 'Error de conexión al enviar WhatsApp.';
+    alert('Error de conexión al guardar la cita. Revisa tu internet e intenta de nuevo.');
   }
 };
+
+window.confirmarWhatsApp = () => {
+  const nombreBarberia = config.nombreBarberia || 'Mi Barbería';
+  const telefonoBarberia = (config.telefono || '573000000000').replace(/\D/g, '');
+  const mensaje = `¡Hola ${nombreBarberia}! Confirmo mi cita en DUKAGENDA:%0A%0A` +
+    `👤 Cliente: ${reserva.cliente}%0A` +
+    `✂️ Barbero: ${reserva.barbero.nombre}%0A` +
+    `💈 Servicio: ${reserva.servicio.nombre} (${reserva.servicio.precio})%0A` +
+    `📅 Día: ${reserva.dia.textoLargo}%0A` +
+    `⏰ Hora: ${reserva.hora.valor}`;
+  window.open(`https://wa.me/${telefonoBarberia}?text=${mensaje}`, '_blank');
+};   
 
 window.reiniciarApp = () => {
   reserva = { barbero: null, servicio: null, dia: null, hora: null, cliente: '', telefonoCliente: '' };
