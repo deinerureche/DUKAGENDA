@@ -309,7 +309,7 @@ function render() {
     `;
   }
 
-  if (paso === 5) {
+    if (paso === 5) {
     content.innerHTML = `
       <div class="pantalla-listo">
         <div class="icono-check">✓</div>
@@ -323,7 +323,6 @@ function render() {
             <span>${reserva.servicio.nombre} con ${reserva.barbero.nombre} · ${reserva.servicio.precio}</span>
           </div>
         </div>
-        <button class="btn-principal" onclick="confirmarWhatsApp()">
         <div id="estadoConfirmacion" style="font-size:12px;font-weight:700;color:#555;margin-bottom:10px;text-align:center;"></div>
         <button class="btn-principal" onclick="confirmarWhatsApp()">
           <span>Reenviar confirmación a WhatsApp</span><span>→</span>
