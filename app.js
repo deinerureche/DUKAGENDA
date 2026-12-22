@@ -325,6 +325,7 @@ function render() {
         </div>
         <button class="btn-principal" onclick="confirmarWhatsApp()">
         <div id="estadoConfirmacion" style="font-size:12px;font-weight:700;color:#555;margin-bottom:10px;text-align:center;"></div>
+        <button class="btn-principal" onclick="confirmarWhatsApp()">
           <span>Reenviar confirmación a WhatsApp</span><span>→</span>
         </button>
         <button class="btn-secundario" onclick="reiniciarApp()">Agendar otra cita</button>
@@ -469,7 +470,6 @@ window.confirmarCita = async () => {
     ocupadasCache.push(claveCita(reserva.barbero.id, reserva.dia.fecha, reserva.hora.valor));
     paso = 5;
     render();
-    window.confirmarWhatsApp();
   } catch (e) {
     alert('Error de conexión al guardar la cita. Revisa tu internet e intenta de nuevo.');
   }
